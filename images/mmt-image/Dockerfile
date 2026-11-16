@@ -49,9 +49,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /src
 
 # --- mmt-dpi (must be built first: provides libmmt_core + generated headers) ---
+# git fetch is wrapped in a retry loop: this network has intermittent
+# packet loss on long-lived outbound connections (confirmed via live TCP
+# socket inspection - an established connection silently stalls mid-transfer,
+# not destination-specific), so an occasional single attempt hangs/resets.
 RUN git init mmt-dpi \
     && git -C mmt-dpi remote add origin https://github.com/montimage/mmt-dpi.git \
-    && git -C mmt-dpi fetch --depth 1 origin "${MMT_DPI_REF}" \
+    && ( for i in 1 2 3 4 5; do \
+           git -C mmt-dpi fetch --depth 1 origin "${MMT_DPI_REF}" && exit 0; \
+           echo "mmt-dpi fetch attempt $i failed, retrying in 5s..."; sleep 5; \
+         done; exit 1 ) \
     && git -C mmt-dpi checkout --detach FETCH_HEAD \
     && make -C mmt-dpi/sdk -j "$(nproc)" \
     && make -C mmt-dpi/sdk install \
@@ -60,7 +67,10 @@ RUN git init mmt-dpi \
 # --- mmt-security (needs mmt-dpi headers; must build single-threaded) ---
 RUN git init mmt-security \
     && git -C mmt-security remote add origin https://github.com/montimage/mmt-security.git \
-    && git -C mmt-security fetch --depth 1 origin "${MMT_SECURITY_REF}" \
+    && ( for i in 1 2 3 4 5; do \
+           git -C mmt-security fetch --depth 1 origin "${MMT_SECURITY_REF}" && exit 0; \
+           echo "mmt-security fetch attempt $i failed, retrying in 5s..."; sleep 5; \
+         done; exit 1 ) \
     && git -C mmt-security checkout --detach FETCH_HEAD \
     && make -C mmt-security clean-all \
     && make -C mmt-security -j1 \
@@ -70,7 +80,10 @@ RUN git init mmt-security \
 # --- mmt-probe (built last; links mmt-dpi + mmt-security) ---
 RUN git init mmt-probe \
     && git -C mmt-probe remote add origin https://github.com/montimage/mmt-probe.git \
-    && git -C mmt-probe fetch --depth 1 origin "${MMT_PROBE_REF}" \
+    && ( for i in 1 2 3 4 5; do \
+           git -C mmt-probe fetch --depth 1 origin "${MMT_PROBE_REF}" && exit 0; \
+           echo "mmt-probe fetch attempt $i failed, retrying in 5s..."; sleep 5; \
+         done; exit 1 ) \
     && git -C mmt-probe checkout --detach FETCH_HEAD \
     && make -C mmt-probe -j "$(nproc)" ${MMT_PROBE_MODULES} compile \
     && make -C mmt-probe ${MMT_PROBE_MODULES} install \
