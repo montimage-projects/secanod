@@ -16,8 +16,11 @@ stages:
   - publish
 
 variables:
-  # docker-in-docker over TLS
-  DOCKER_TLS_CERTDIR: "/certs"
+  # Kubernetes executor runs services in the same pod (reachable via
+  # localhost), not via Docker-executor-style network aliasing - TLS
+  # disabled to avoid cert-sharing complexity across pod containers.
+  DOCKER_TLS_CERTDIR: ""
+  DOCKER_HOST: "tcp://localhost:2375"
   DOCKER_DRIVER: overlay2
 
 .docker:
