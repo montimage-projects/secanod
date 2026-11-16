@@ -26,7 +26,8 @@ variables:
 .docker:
   image: docker:27-cli
   services:
-    - docker:27-dind
+    - name: docker:27-dind
+      command: ["--mtu=1400"]
   before_script:
     # bash + coreutils/findutils are needed by the smoke-test script
     - apk add --no-cache bash coreutils findutils
