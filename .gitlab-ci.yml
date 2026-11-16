@@ -16,8 +16,11 @@ stages:
   - publish
 
 variables:
-  # docker-in-docker over TLS
-  DOCKER_TLS_CERTDIR: "/certs"
+  # Kubernetes executor runs services in the same pod (reachable via
+  # localhost), not via Docker-executor-style network aliasing - TLS
+  # disabled to avoid cert-sharing complexity across pod containers.
+  DOCKER_TLS_CERTDIR: ""
+  DOCKER_HOST: "tcp://localhost:2375"
   DOCKER_DRIVER: overlay2
 
 .docker:
@@ -27,6 +30,15 @@ variables:
   before_script:
     # bash + coreutils/findutils are needed by the smoke-test script
     - apk add --no-cache bash coreutils findutils
+    # the dind sidecar container can report Running before its internal
+    # daemon has actually finished starting - wait for it instead of
+    # failing on the first connection attempt
+    - |
+      for i in $(seq 1 30); do
+        docker info >/dev/null 2>&1 && break
+        sleep 1
+      done
+      docker info >/dev/null 2>&1 || { echo "ERROR: Docker daemon never became ready"; exit 1; }
 
 # One entry per service image — shared by the build and publish jobs.
 .image_matrix:
