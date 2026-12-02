@@ -1,0 +1,57 @@
+# mmt-image (probe) -> mmt-operator (web UI) -> MongoDB.
+#
+#   docker compose up -d --wait                           # mongo + operator
+#   INPUT_DIR=/path/to/pcaps PCAP=capture.pcap docker compose run --rm probe
+#   open http://127.0.0.1:8080  (admin / mmt2nm: change it at /change-password)
+#   docker compose down -v                                # stop, delete data
+#
+# The probe writes its CSV reports into the shared `reports` volume; the
+# operator reads them, stores them in MongoDB and deletes the files.
+# Variables: OPERATOR_IMAGE, MMT_IMAGE, OPERATOR_HOST_PORT, INPUT_DIR, PCAP.
+
+services:
+  mongo:
+    image: mongo:8.0@sha256:9441accde1ef1963cd2c03f8b375d0e68fd0eec1ee087fb5735a4a688023e4f4
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  operator:
+    image: ${OPERATOR_IMAGE:-ghcr.io/montimage-projects/mmt-operator:latest}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MONGO_HOST: mongo
+    ports:
+      # loopback only: the UI starts with a default login
+      - "127.0.0.1:${OPERATOR_HOST_PORT:-8080}:8080"
+    volumes:
+      - reports:/data/reports
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/login"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  probe:
+    image: ${MMT_IMAGE:-ghcr.io/montimage-projects/mmt-image:latest}
+    profiles: [probe]
+    depends_on:
+      operator:
+        condition: service_healthy
+    command: ["-p", "/data/input/${PCAP:-sample.pcap}", "-o", "/data/output"]
+    volumes:
+      - ${INPUT_DIR:-./input}:/data/input:ro
+      - reports:/data/output
+    restart: "no"
+
+volumes:
+  mongo-data:
+  reports:

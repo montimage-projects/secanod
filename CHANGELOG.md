@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `mmt-operator` image: the official mmt-operator v1.7.8 image, pinned by
+  digest, configured from environment variables, with a smoke test, CI
+  (GitHub Actions and GitLab CI) and a compose example (MongoDB + operator +
+  `mmt-image` probe); guide step 8.
+- README: component table with codebase links, development status and the version used in each image.
 - EU emblem with the funding statement next to the acknowledgment in the README.
 - `mmt-image`: mmt-probe + mmt-dpi + mmt-security behind one wrapper, with a
   smoke test on a synthetic `sample.pcap` (`b6179fc`).

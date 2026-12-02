@@ -39,7 +39,7 @@ jobs:
       fail-fast: false
       matrix:
         # One entry per service image. Extend this list for future services.
-        image: [mmt-image, mmt-plugin-generator, rule-generator]
+        image: [mmt-image, mmt-plugin-generator, rule-generator, mmt-operator]
         # Build natively on each architecture (no QEMU emulation).
         platform: [linux/amd64, linux/arm64]
         include:
@@ -124,7 +124,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [mmt-image, mmt-plugin-generator, rule-generator]
+        image: [mmt-image, mmt-plugin-generator, rule-generator, mmt-operator]
     steps:
       - name: Download digests
         uses: actions/download-artifact@v4
