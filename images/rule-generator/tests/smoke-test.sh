@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+#
+# Smoke test for a built rule-generator (SecRuleGen) image. Without any model,
+# LLM endpoint, network access or Docker socket, it verifies that:
+#   1. the wrapper --help and `versions` respond, and the image carries the
+#      aligned MMT set (mmt-dpi 1.11.0, mmt-security a78a4fd) and no model/key,
+#   2. `secrulegen list` shows the six skills,
+#   3. `secrulegen doctor` finds every required dependency and reports only the
+#      expected "no Docker socket" item (DEGRADED, exit 2), and `preflight`
+#      stops at "no model configured" (exit 64) without calling anything,
+#   4. mmt-security's compile_rule builds a shipped rule with -Werror and
+#      rule_info reads it back; the compiled .so is copied out and checked.
+#
+# Checks that need JSON parsing run inside the image (python3 is there), so the
+# host only needs bash + coreutils. Data is moved with `docker create`/`docker
+# cp` rather than host bind mounts so the test behaves identically under plain
+# Docker (GitHub runners) and docker-in-docker (GitLab CI), where the job
+# container and the Docker daemon do not share a filesystem.
+#
+# Usage: smoke-test.sh <image-tag>
+#        IMAGE=rule-generator:ci tests/smoke-test.sh
+#
+set -euo pipefail
+
+IMAGE="${1:-${IMAGE:-rule-generator:ci}}"
+WORK="$(mktemp -d)"
+CID=""
+cleanup() { [[ -n "${CID}" ]] && docker rm -f "${CID}" >/dev/null 2>&1 || true; rm -rf "${WORK}"; }
+trap cleanup EXIT
+
+pass() { echo "  ✓ $*"; }
+fail() { echo "  ✗ $*" >&2; exit 1; }
+
+MMT_DPI_VERSION="1.11.0"
+MMT_SECURITY_REF="a78a4fd4a33a3c4e218c1c4c11e7e1e23b6c7dff"
+
+echo "==> [1/4] wrapper --help, versions, no model or key baked in"
+help="$(docker run --rm "${IMAGE}" --help)" || fail "wrapper --help did not run"
+grep -q "SecRuleGen" <<<"${help}" || fail "wrapper --help header missing"
+grep -q "doctor" <<<"${help}" || fail "secrulegen --help (after the wrapper header) unexpected"
+versions="$(docker run --rm "${IMAGE}" versions)" || fail "versions did not run"
+echo "${versions}" | sed 's/^/    /'
+grep -q "^secrulegen: *0.2.0" <<<"${versions}" || fail "expected secrulegen 0.2.0"
+grep -q "^mmt-dpi: *${MMT_DPI_VERSION} " <<<"${versions}" || fail "expected mmt-dpi ${MMT_DPI_VERSION}"
+grep -q "^mmt-security: *${MMT_SECURITY_REF} " <<<"${versions}" || fail "expected mmt-security ${MMT_SECURITY_REF}"
+env_out="$(docker run --rm --entrypoint env "${IMAGE}")" || fail "env did not run"
+if grep -E '^(SECRULEGEN_MODEL|SECRULEGEN_BASE_URL|SECRULEGEN_API_KEY_FILE|[A-Z_]*API_KEY|[A-Z_]*TOKEN)=' <<<"${env_out}"; then
+    fail "the image environment sets a model, endpoint, key or token"
+fi
+pass "entrypoint responds; aligned MMT set; no model/key in the image"
+
+echo "==> [2/4] + [3/4] list, doctor, preflight (inside the image)"
+docker run --rm -i --entrypoint bash "${IMAGE}" -s <<'INNER' || fail "list/doctor/preflight checks failed (see above)"
+set -u
+failed=0
+ok()  { echo "  ✓ $*"; }
+bad() { echo "  ✗ $*"; failed=1; }
+
+n="$(secrulegen list --json | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
+[ "$n" = 6 ] && ok "list: 6 skills" || bad "list: expected 6 skills, got $n"
+
+doctor="$(secrulegen doctor --json)"; code=$?
+secrulegen doctor | sed 's/^/    /'
+printf '%s' "$doctor" | python3 -c '
+import json, sys
+checks = json.load(sys.stdin)["checks"]
+required = [c["name"] for c in checks if c["level"] == "required" and not c["ok"]]
+others = [c["name"] for c in checks if c["level"] != "required" and not c["ok"] and c["name"] != "docker"]
+if required: print("    required checks not ok: " + ", ".join(required))
+if others: print("    unexpected non-ok checks: " + ", ".join(others))
+sys.exit(1 if required or others else 0)
+' && ok_checks=1 || ok_checks=0
+case "$code" in
+    0|2) [ "$ok_checks" = 1 ] && ok "doctor: every required dependency present; only the Docker socket is missing (exit $code)" \
+                              || bad "doctor: unexpected failing checks (exit $code)" ;;
+    *)   bad "doctor exited $code (1 = a required dependency is missing)" ;;
+esac
+
+out="$(secrulegen preflight 2>&1)"; code=$?
+if [ "$code" = 64 ] && printf '%s' "$out" | grep -q "no model configured"; then
+    ok "preflight: stops at 'no model configured' (exit 64), nothing is called"
+else
+    bad "preflight: expected exit 64 'no model configured', got exit $code: $out"
+fi
+
+if gh auth status >/dev/null 2>&1; then bad "gh is authenticated"; else ok "gh has no credentials"; fi
+exit "$failed"
+INNER
+
+echo "==> [4/4] mmt-security compiles a shipped rule (-Werror)"
+CID="$(docker create --entrypoint bash "${IMAGE}" -euc '
+    rule="$(ls "${SECRULEGEN_CHECKOUT}"/rules/1.*.xml | head -1)"
+    mkdir -p /tmp/out && cd /tmp/out
+    "${SECRULEGEN_CHECKOUT}/compile_rule" /tmp/out/rule.so "${rule}" -Werror > compile.log 2>&1 \
+        || { cat compile.log; exit 1; }
+    cat compile.log
+    if grep -qE "ERROR_SEC|HALT_SEC|warning:|error:" compile.log; then exit 1; fi
+    "${SECRULEGEN_CHECKOUT}/rule_info" /tmp/out/rule.so > rule_info.txt
+    cat rule_info.txt
+')"
+docker start -a "${CID}" || fail "compile_rule/rule_info failed"
+docker cp "${CID}:/tmp/out/." "${WORK}/out"
+so="${WORK}/out/rule.so"
+[[ -s "${so}" ]] || fail "compiled rule missing"
+[[ "$(head -c 4 "${so}" | od -An -c | tr -d ' ')" == '177ELF' ]] || fail "compiled rule is not an ELF shared object"
+grep -q "Found 1 rule" "${WORK}/out/rule_info.txt" || fail "rule_info did not read the compiled rule"
+grep -q "a78a4fd" "${WORK}/out/rule_info.txt" || fail "compiled rule does not record mmt-security a78a4fd"
+pass "compiled rule.so ($(wc -c < "${so}" | tr -d ' ') bytes) against mmt-security a78a4fd"
+
+echo "==> smoke test PASSED for ${IMAGE}"
