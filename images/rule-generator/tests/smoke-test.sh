@@ -9,7 +9,12 @@
 #      expected "no Docker socket" item (DEGRADED, exit 2), and `preflight`
 #      stops at "no model configured" (exit 64) without calling anything,
 #   4. mmt-security's compile_rule builds a shipped rule with -Werror and
-#      rule_info reads it back; the compiled .so is copied out and checked.
+#      rule_info reads it back; the compiled .so is copied out and checked,
+#   5. compile_rule uses the name table regenerated from the bundled mmt-dpi
+#      1.11.0: a rule on `tcp.mss` (an attribute added after mmt-dpi 1.7.10,
+#      the version of mmt-security's committed table) compiles with -Werror,
+#      rule_info reports dpi version 1.11.0, and the regenerated
+#      src/dpi/mmt_dpi.h is the only change in the mmt-security checkout.
 #
 # Checks that need JSON parsing run inside the image (python3 is there), so the
 # host only needs bash + coreutils. Data is moved with `docker create`/`docker
@@ -34,7 +39,7 @@ fail() { echo "  ✗ $*" >&2; exit 1; }
 MMT_DPI_VERSION="1.11.0"
 MMT_SECURITY_REF="a78a4fd4a33a3c4e218c1c4c11e7e1e23b6c7dff"
 
-echo "==> [1/4] wrapper --help, versions, no model or key baked in"
+echo "==> [1/5] wrapper --help, versions, no model or key baked in"
 help="$(docker run --rm "${IMAGE}" --help)" || fail "wrapper --help did not run"
 grep -q "SecRuleGen" <<<"${help}" || fail "wrapper --help header missing"
 grep -q "doctor" <<<"${help}" || fail "secrulegen --help (after the wrapper header) unexpected"
@@ -49,7 +54,7 @@ if grep -E '^(SECRULEGEN_MODEL|SECRULEGEN_BASE_URL|SECRULEGEN_API_KEY_FILE|[A-Z_
 fi
 pass "entrypoint responds; aligned MMT set; no model/key in the image"
 
-echo "==> [2/4] + [3/4] list, doctor, preflight (inside the image)"
+echo "==> [2/5] + [3/5] list, doctor, preflight (inside the image)"
 docker run --rm -i --entrypoint bash "${IMAGE}" -s <<'INNER' || fail "list/doctor/preflight checks failed (see above)"
 set -u
 failed=0
@@ -87,7 +92,7 @@ if gh auth status >/dev/null 2>&1; then bad "gh is authenticated"; else ok "gh h
 exit "$failed"
 INNER
 
-echo "==> [4/4] mmt-security compiles a shipped rule (-Werror)"
+echo "==> [4/5] mmt-security compiles a shipped rule (-Werror)"
 CID="$(docker create --entrypoint bash "${IMAGE}" -euc '
     rule="$(ls "${SECRULEGEN_CHECKOUT}"/rules/1.*.xml | head -1)"
     mkdir -p /tmp/out && cd /tmp/out
@@ -106,5 +111,41 @@ so="${WORK}/out/rule.so"
 grep -q "Found 1 rule" "${WORK}/out/rule_info.txt" || fail "rule_info did not read the compiled rule"
 grep -q "a78a4fd" "${WORK}/out/rule_info.txt" || fail "compiled rule does not record mmt-security a78a4fd"
 pass "compiled rule.so ($(wc -c < "${so}" | tr -d ' ') bytes) against mmt-security a78a4fd"
+
+echo "==> [5/5] name table from mmt-dpi ${MMT_DPI_VERSION}: a tcp.mss rule compiles"
+docker rm -f "${CID}" >/dev/null 2>&1 || true
+CID="$(docker create --entrypoint bash "${IMAGE}" -euc '
+    cd "${SECRULEGEN_CHECKOUT}"
+    head -1 src/dpi/mmt_dpi.h
+    mkdir -p /tmp/out && cd /tmp/out
+    cat > 1001.tcp_mss.xml <<RULE
+<beginning>
+<property value="THEN" delay_units="s" delay_min="0" delay_max="0" property_id="1001"
+    type_property="ATTACK" description="TCP SYN announcing MSS 1460">
+    <event value="COMPUTE" event_id="1" description="TCP MSS option 1460"
+           boolean_expression="(tcp.mss == 1460)"/>
+    <event value="COMPUTE" event_id="2" description="IP addresses"
+           boolean_expression="(ip.src != ip.dst)"/>
+</property>
+</beginning>
+RULE
+    "${SECRULEGEN_CHECKOUT}/compile_rule" /tmp/out/1001.tcp_mss.so 1001.tcp_mss.xml -Werror > compile.log 2>&1 \
+        || { cat compile.log; exit 1; }
+    cat compile.log
+    if grep -qE "ERROR_SEC|HALT_SEC|warning:|error:" compile.log; then exit 1; fi
+    "${SECRULEGEN_CHECKOUT}/rule_info" /tmp/out/1001.tcp_mss.so > rule_info.txt
+    cat rule_info.txt
+    cd "${SECRULEGEN_CHECKOUT}"
+    changed="$(git status --porcelain --untracked-files=no)"
+    [ "${changed}" = " M src/dpi/mmt_dpi.h" ] || { echo "unexpected checkout changes: ${changed:-none}"; exit 1; }
+')"
+docker start -a "${CID}" || fail "the tcp.mss rule did not compile (name table not regenerated from mmt-dpi ${MMT_DPI_VERSION}?)"
+docker cp "${CID}:/tmp/out/." "${WORK}/mss"
+[[ -s "${WORK}/mss/1001.tcp_mss.so" ]] || fail "compiled tcp.mss rule missing"
+grep -q "Rule id: 1001" "${WORK}/mss/rule_info.txt" || fail "rule_info did not read the tcp.mss rule"
+grep -q "tcp.mss (" "${WORK}/mss/rule_info.txt" || fail "rule_info does not list tcp.mss"
+grep -q "dpi version ${MMT_DPI_VERSION} " "${WORK}/mss/rule_info.txt" \
+    || fail "compiled rule does not record dpi version ${MMT_DPI_VERSION}"
+pass "tcp.mss rule compiled with the mmt-dpi ${MMT_DPI_VERSION} name table"
 
 echo "==> smoke test PASSED for ${IMAGE}"

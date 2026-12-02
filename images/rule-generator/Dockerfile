@@ -190,6 +190,14 @@ RUN mkdir -p /data/input /data/output \
 # (the skills sync and branch from origin), owned by the agent, with the three
 # engine binaries built against the image's mmt-dpi. The clone is retried from
 # scratch on failure.
+#
+# `make gen_dpi` first regenerates src/dpi/mmt_dpi.h, the protocol/attribute
+# name table compile_rule resolves rule names with, from the image's mmt-dpi.
+# The committed table was generated with mmt-dpi 1.7.10; mmt-image's build
+# (`make clean-all` + `make`) regenerates it from 1.11.0 too, so both images
+# use the same table. The regenerated header stays an uncommitted change in
+# the checkout (HEAD stays at MMT_SECURITY_REF); the skills stash it while
+# syncing and never stage it.
 USER agent
 RUN ( for i in 1 2 3 4 5; do \
            rm -rf /home/agent/mmt-security; \
@@ -198,6 +206,8 @@ RUN ( for i in 1 2 3 4 5; do \
          done; exit 1 ) \
     && cd /home/agent/mmt-security \
     && git checkout -q -B main "${MMT_SECURITY_REF}" \
+    && make gen_dpi \
+    && head -1 src/dpi/mmt_dpi.h \
     && make compile_rule standalone rule_info LIBS="-ldl -lpthread -lxml2 -l:libmmt_tcpip.so -l:libmmt_core.so" \
     && test -x compile_rule && test -x mmt_sec_standalone && test -x rule_info
 
