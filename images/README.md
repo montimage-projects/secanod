@@ -51,6 +51,18 @@ and on `v*` tags. GitHub builds each architecture natively on a per-arch runner;
 GitLab builds arm64 via QEMU emulation on the amd64 runner (its runners are
 amd64-only), so its arm64 build is slower and runs only on publish.
 
+**Building linux/amd64 on Apple Silicon.** Docker Desktop emulates amd64 with
+Rosetta. mmt-dpi v1.11.0 links with `-flto=auto`, and under Rosetta gcc 13
+crashes in its LTO jobserver code during the parallel `make -j` link
+(`lto1: internal compiler error: in return_token`). As a result,
+`docker buildx build --platform linux/amd64` of `mmt-image` and
+`rule-generator` fails on a Mac. Native arm64 builds on the Mac work. Native
+amd64 is expected to work too: mmt-dpi's own CI builds this commit with
+`make -j$(nproc)` on x86_64. To check an amd64 image locally, build a
+throwaway copy of the Dockerfile with mmt-dpi's `make … -j1`. That disables
+the jobserver and builds fine, only more slowly. `mmt-plugin-generator`
+installs the prebuilt mmt-dpi package and is not affected.
+
 ## Current services
 
 | Service | Purpose | Docs |
