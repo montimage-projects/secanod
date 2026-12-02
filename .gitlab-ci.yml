@@ -45,7 +45,7 @@ variables:
 .image_matrix:
   parallel:
     matrix:
-      - IMAGE: [mmt-image]
+      - IMAGE: [mmt-image, mmt-plugin-generator, rule-generator]
 
 # --- build + smoke test (native amd64) on branches, tags and merge requests ---
 build_and_test:
