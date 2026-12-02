@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- README: component table with codebase links, development status and the version used in each image.
 - EU emblem with the funding statement next to the acknowledgment in the README.
 - `mmt-image`: mmt-probe + mmt-dpi + mmt-security behind one wrapper, with a
   smoke test on a synthetic `sample.pcap` (`b6179fc`).

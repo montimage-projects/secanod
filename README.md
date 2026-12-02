@@ -53,10 +53,24 @@ rules from the two generators load in `mmt-image`'s probe
 images from source instead of pulling them, see
 [guide §2](docs/guide.md#2-get-the-images).
 
-**Status.** These three images are what secAnoD delivers today. The LLM
-Detection Engine (beyond its rule generator), the XAI Module, the Event Store
-and the API Gateway are planned; the target architecture and per-subcomponent
-status are in [docs/overview.md](docs/overview.md).
+## Components
+
+secAnoD has nine components ([docs/overview.md §5](docs/overview.md#5-subcomponents)
+describes each one). The three images above package the delivered ones.
+
+| # | Component | Codebase | Development status | Version used in secAnoD |
+|---|-----------|----------|--------------------|-------------------------|
+| 1 | mmt-probe | [Montimage/mmt-probe](https://github.com/Montimage/mmt-probe) | Released | `main` branch at build time (v1.6.5, `fbf0c3d` in the current images); `mmt-image` |
+| 2 | mmt-dpi | [Montimage/mmt-dpi](https://github.com/Montimage/mmt-dpi) | Released | v1.11.0 (`d9775bf2`); all three images |
+| 3 | mmt-security | [Montimage/mmt-security](https://github.com/Montimage/mmt-security) | Released | v1.2.20 (`a78a4fd4`); `mmt-image`, `rule-generator` |
+| 4 | mmt-plugin-generator | [Montimage/mmt-plugin-generator](https://github.com/Montimage/mmt-plugin-generator) | Released | v0.2.0; `mmt-plugin-generator` |
+| 5 | mmt-operator | [Montimage/mmt-operator](https://github.com/Montimage/mmt-operator) | Released upstream | Not packaged in secAnoD yet |
+| 6 | LLM Detection Engine | [montimage-projects/secanod-llm-engine](https://github.com/montimage-projects/secanod-llm-engine) (private); rule generator: [montimage-projects/security-rule-generator](https://github.com/montimage-projects/security-rule-generator) | Rule generator released; detection runtime in design | SecRuleGen v0.2.0 (`cd143da4`); `rule-generator` |
+| 7 | Event Store | [montimage-projects/secanod-event-store](https://github.com/montimage-projects/secanod-event-store) (private) | In design | Not delivered yet |
+| 8 | API Gateway | [montimage-projects/secanod-api-gateway](https://github.com/montimage-projects/secanod-api-gateway) (private) | In design | Not delivered yet |
+| 9 | XAI Module | [montimage-projects/secanod-xai](https://github.com/montimage-projects/secanod-xai) (private) | In design | Not delivered yet |
+
+Repositories marked (private) are not public yet.
 
 ## Configuration
 
