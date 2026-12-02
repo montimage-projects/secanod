@@ -24,16 +24,30 @@ libraries `mmt-probe` links.
 
 | ARG | Default | Purpose |
 |-----|---------|---------|
-| `MMT_DPI_REF` | `6b1c9f53…` (commit) | git branch, tag or commit of mmt-dpi |
-| `MMT_SECURITY_REF` | `v1.2.20` | git branch, tag or commit of mmt-security |
+| `MMT_DPI_REF` | `d9775bf2…` (commit, mmt-dpi v1.11.0) | git branch, tag or commit of mmt-dpi |
+| `MMT_SECURITY_REF` | `a78a4fd4…` (commit on mmt-security `main`) | git branch, tag or commit of mmt-security |
 | `MMT_PROBE_REF` | `main` | git branch, tag or commit of mmt-probe |
 | `MMT_PROBE_MODULES` | `SECURITY_MODULE PCAP_DUMP_MODULE SOCKET_MODULE QOS_MODULE` | mmt-probe modules to compile in |
 
-The three refs default to the versions upstream `mmt-probe` validates against in
-[`script/install-from-source.sh`](https://github.com/montimage/mmt-probe/blob/main/script/install-from-source.sh).
-They are not arbitrary: `mmt-dpi` `main` has since moved symbols out of
-`libmmt_core` that `mmt-probe` links directly, so overriding `MMT_DPI_REF` with a
-newer ref breaks the probe link step.
+The refs default to the **secAnoD aligned MMT version set**, which all service
+images share so that what the generators produce loads in this probe:
+
+| Module | Pin |
+|--------|-----|
+| mmt-dpi | v1.11.0 = `d9775bf2bfac8f617ff764c8a1db2c6f98e388f6` |
+| mmt-security | `a78a4fd4a33a3c4e218c1c4c11e7e1e23b6c7dff` (Montimage/mmt-security `main`) |
+| mmt-probe | `main` |
+
+[`mmt-plugin-generator`](../mmt-plugin-generator/README.md) installs the same
+mmt-dpi release (so its `.so` plugins match this probe's mmt-dpi) and
+[`rule-generator`](../rule-generator/README.md) builds the same mmt-dpi and
+mmt-security commits (so its compiled rules match this probe's mmt-security).
+Change the pins in all three images together.
+
+The pins are not arbitrary: some `mmt-dpi` refs (e.g. v1.10.x) moved symbols out
+of `libmmt_core` that `mmt-probe` links directly, so overriding `MMT_DPI_REF`
+with an untested ref can break the probe link step. v1.11.0 links cleanly
+against `mmt-probe` `main`.
 
 The default module set needs **no** third-party source libraries, so the image
 builds quickly and reliably. To enable the Redis / Kafka / MongoDB / MQTT output
@@ -52,7 +66,13 @@ docker run --rm \
     mmt-image -p /data/input/capture.pcap -o /data/output
 ```
 
-`mmt-probe` writes its report files (CSV) into `/data/output`.
+`mmt-probe` writes its report files (CSV), security alerts included, into
+`/data/output`. Security analysis is on by default: the image sets
+`security.enable = true` in the bundled config (mmt-probe's own default is
+`false`), so every run, `--raw` included, verifies the shipped rules. Add
+`-X security.enable=false` to turn it off for a run. Step-by-step use
+(alerts, live capture, plugins, rules):
+[docs/guide.md](../../docs/guide.md).
 
 ### Options
 
@@ -71,26 +91,20 @@ mmt-image -p <pcap> [options] [-- <extra mmt-probe args>]
   -h, --help / -V, --version
 ```
 
-### Examples
+`-p` always runs mmt-probe in offline mode (`-t`). For live capture use
+`--raw` with mmt-probe's `-i <interface>` (guide step 4).
 
-```bash
-# Offline PCAP -> CSV reports, capturing the run log too
-docker run --rm -v "$PWD/in:/data/input:ro" -v "$PWD/out:/data/output" \
-    mmt-image -p /data/input/capture.pcap -o /data/output -l /data/output/run.log
+### Paths in the image
 
-# Send reports to a Redis channel instead of files
-#   (requires an image built with REDIS_MODULE)
-docker run --rm --network mmtnet -v "$PWD/in:/data/input:ro" \
-    mmt-image -p /data/input/capture.pcap --no-file-output \
-              -X redis-output.enable=true -X redis-output.hostname=redis
+| Path | Content |
+|------|---------|
+| `/opt/mmt/probe/mmt-probe.conf` | default mmt-probe config (`security.enable = true`) |
+| `/opt/mmt/plugins/` | mmt-dpi protocol plugins; every `.so` here is loaded |
+| `/opt/mmt/security/rules/` | compiled mmt-security rules; every `.so` here is loaded |
+| `/data/input`, `/data/output` | volumes for captures and reports |
 
-# Full manual control — the wrapper just execs mmt-probe
-docker run --rm -v "$PWD/in:/data/input:ro" -v "$PWD/out:/data/output" \
-    mmt-image --raw -c /opt/mmt/probe/mmt-probe.conf -t /data/input/capture.pcap
-
-# Inspect the bundled mmt-probe directly
-docker run --rm --entrypoint mmt-probe mmt-image -v
-```
+Add a plugin or a rule by mounting the `.so` into its directory or by copying
+it there in a derived image.
 
 ## How it works
 
@@ -133,12 +147,15 @@ IMAGE=mmt-image tests/smoke-test.sh
 ```
 
 The smoke test runs `mmt-probe -v`, checks the wrapper responds, and processes
-`tests/sample.pcap` end-to-end, asserting that report files are produced. It uses
-`docker create`/`docker cp` (not bind mounts) so it works identically under plain
-Docker and docker-in-docker (GitLab CI).
+`tests/sample.pcap` end-to-end with the default config. It asserts that report
+files are produced and that they hold an alert of shipped rule 13 ("Data in SYN
+packet"); it fails if no alert is raised. It uses `docker create`/`docker cp`
+(not bind mounts) so it works identically under plain Docker and
+docker-in-docker (GitLab CI).
 
-`tests/sample.pcap` is a tiny deterministic capture (DNS + a TCP/HTTP flow)
-generated by `tests/make-sample-pcap.py` (pure stdlib, no dependencies):
+`tests/sample.pcap` is a tiny deterministic capture (DNS, a TCP/HTTP flow and a
+TCP SYN carrying data) generated by `tests/make-sample-pcap.py` (pure stdlib, no
+dependencies):
 
 ```bash
 python3 tests/make-sample-pcap.py tests/sample.pcap

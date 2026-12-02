@@ -6,15 +6,32 @@ by CI.
 
 ```
 images/
-└── mmt-image/          # MMT capture & detection service (mmt-probe + mmt-dpi + mmt-security)
+├── mmt-image/              # MMT capture & detection service (mmt-probe + mmt-dpi + mmt-security)
+│   ├── Dockerfile
+│   ├── entrypoint.sh       # single-command wrapper
+│   ├── README.md
+│   └── tests/
+│       ├── sample.pcap
+│       ├── make-sample-pcap.py
+│       └── smoke-test.sh
+├── mmt-plugin-generator/   # mmt-dpi protocol plugin generator (mmt-plugin 0.2.0 + mmt-dpi 1.11.0)
+│   ├── Dockerfile
+│   ├── entrypoint.sh       # wraps the mmt-plugin CLI
+│   ├── requirements.txt    # hash-pinned Python deps of the wheel
+│   ├── README.md
+│   └── tests/
+│       └── smoke-test.sh
+└── rule-generator/         # LLM-driven mmt-security rule generator (SecRuleGen 0.2.0)
     ├── Dockerfile
-    ├── entrypoint.sh   # single-command wrapper
+    ├── entrypoint.sh       # wraps the secrulegen CLI
     ├── README.md
     └── tests/
-        ├── sample.pcap
-        ├── make-sample-pcap.py
         └── smoke-test.sh
 ```
+
+All images share one aligned MMT version set (mmt-dpi v1.11.0 `d9775bf2`,
+mmt-security `a78a4fd4`, mmt-probe `main`). Change it in every image at once
+(see [mmt-image/README.md](mmt-image/README.md#build-arguments)).
 
 ## Adding a new service
 
@@ -34,8 +51,20 @@ and on `v*` tags. GitHub builds each architecture natively on a per-arch runner;
 GitLab builds arm64 via QEMU emulation on the amd64 runner (its runners are
 amd64-only), so its arm64 build is slower and runs only on publish.
 
+**Building linux/amd64 on Apple Silicon.** Docker Desktop emulates amd64 with
+Rosetta. mmt-dpi v1.11.0 links with `-flto=auto`, and under Rosetta gcc 13
+crashes in its LTO jobserver code during the parallel `make -j` link
+(`lto1: internal compiler error: in return_token`). As a result,
+`docker buildx build --platform linux/amd64` of `mmt-image` and
+`rule-generator` fails on a Mac. Native arm64 builds on the Mac work. Native
+amd64 is expected to work too: mmt-dpi's own CI builds this commit with
+`make -j$(nproc)` on x86_64. To check an amd64 image locally, build a
+throwaway copy of the Dockerfile with mmt-dpi's `make … -j1`. That disables
+the jobserver and builds fine, only more slowly. `mmt-plugin-generator`
+installs the prebuilt mmt-dpi package and is not affected.
+
 ## Current services
 
-| Service | Purpose | Docs |
-|---------|---------|------|
-| `mmt-image` | Offline PCAP analysis via the MMT toolchain | [images/mmt-image/README.md](mmt-image/README.md) |
+The services are listed in the [root README](../README.md#services). Each
+image's README is its reference: contents, build arguments, environment and
+tests. How to use the services together: [docs/guide.md](../docs/guide.md).

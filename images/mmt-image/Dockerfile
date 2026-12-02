@@ -17,19 +17,27 @@ FROM ubuntu:24.04 AS builder
 
 ARG DEBIAN_FRONTEND=noninteractive
 
-# Git refs default to the versions upstream mmt-probe validates against (see
-# mmt-probe/script/install-from-source.sh) and stay overridable so a build can
-# be pinned to a branch, tag or commit. Each module is fetched with
-# `git fetch <ref>` rather than `git clone --branch`, because upstream pins
-# mmt-dpi to a commit and `--branch` only accepts named refs.
+# Git refs default to the secAnoD aligned MMT version set, shared by every
+# image under images/ (mmt-plugin-generator installs the same mmt-dpi release,
+# rule-generator builds the same mmt-dpi + mmt-security commits), so plugins
+# and rules produced by the generators load in this probe:
+#   mmt-dpi      v1.11.0 = d9775bf2bfac8f617ff764c8a1db2c6f98e388f6
+#   mmt-security Montimage/mmt-security main at a78a4fd4a33a3c4e218c1c4c11e7e1e23b6c7dff
+#   mmt-probe    main
+# They stay overridable so a build can be pinned to a branch, tag or commit.
+# Each module is fetched with `git fetch <ref>` rather than
+# `git clone --branch`, because the pins are commits and `--branch` only
+# accepts named refs.
 #
-# Do NOT default mmt-dpi to "main": mmt-dpi v1.10 moved the application/content
-# classification helpers out of libmmt_core into libmmt_tcpip, which probe does
-# not link (it only does so in STATIC_LINK mode), so building probe against DPI
-# main fails with undefined references to
-# get_application_class_by_protocol_id and get_content_class_by_content_flags.
-ARG MMT_DPI_REF=6b1c9f5380a4db616c90bec3cfeda72bce5920a0
-ARG MMT_SECURITY_REF=v1.2.20
+# Change the DPI/security pins only together with the other images: do NOT
+# float mmt-dpi to "main". Some mmt-dpi refs (e.g. v1.10.x) moved the
+# application/content classification helpers out of libmmt_core into
+# libmmt_tcpip, which probe does not link (it only does so in STATIC_LINK
+# mode), and probe then fails to link with undefined references to
+# get_application_class_by_protocol_id / get_content_class_by_content_flags.
+# The pinned v1.11.0 links cleanly against probe main.
+ARG MMT_DPI_REF=d9775bf2bfac8f617ff764c8a1db2c6f98e388f6
+ARG MMT_SECURITY_REF=a78a4fd4a33a3c4e218c1c4c11e7e1e23b6c7dff
 ARG MMT_PROBE_REF=main
 
 # mmt-probe output/feature modules to compile in. The default set needs NO
@@ -116,6 +124,20 @@ COPY --from=builder /opt/mmt /opt/mmt
 COPY --from=builder /etc/ld.so.conf.d/mmt-dpi.conf /etc/ld.so.conf.d/mmt-dpi.conf
 RUN ln -sf /opt/mmt/probe/bin/probe /usr/bin/mmt-probe \
     && ldconfig
+
+# Security analysis on by default: mmt-probe's bundled config ships with
+# `security.enable = false`, so the probe would run no rules and raise no
+# alerts. Set it in the config (not in the wrapper) so it also applies to
+# `--raw` runs such as live capture. Only the `enable` line inside the
+# `security { ... }` block is changed; the build fails unless exactly that one
+# line changed. Opt out per run with `-X security.enable=false`.
+RUN conf=/opt/mmt/probe/mmt-probe.conf \
+    && cp "$conf" /tmp/mmt-probe.conf.orig \
+    && sed -i '/^security *{/,/^}/ s/^\( *enable *= *\)false/\1true/' "$conf" \
+    && sed -n '/^security *{/,/^}/p' "$conf" | grep -qE '^ *enable *= *true' \
+    && [ "$(diff /tmp/mmt-probe.conf.orig "$conf" | grep -c '^>')" = 1 ] \
+    || { echo "mmt-probe.conf: failed to set security.enable = true" >&2; exit 1; } \
+    && rm /tmp/mmt-probe.conf.orig
 
 # Belt-and-suspenders so libraries resolve even if ld.so cache is bypassed.
 ENV LD_LIBRARY_PATH=/opt/mmt/dpi/lib:/opt/mmt/security/lib

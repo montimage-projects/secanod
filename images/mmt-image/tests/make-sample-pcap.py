@@ -2,9 +2,11 @@
 """Generate a tiny, deterministic sample PCAP for smoke testing mmt-image.
 
 Writes a classic (little-endian) libpcap file containing a handful of
-well-formed Ethernet/IPv4 frames (a DNS query/response and two TCP segments)
-so that mmt-probe/mmt-dpi has something real to classify. No external
-dependencies — pure stdlib struct packing.
+well-formed Ethernet/IPv4 frames (a DNS query/response, a TCP/HTTP flow whose
+SYN carries an MSS option, and a TCP SYN carrying data) so that
+mmt-probe/mmt-dpi has something real to classify and mmt-security's shipped
+rule 13 ("Data in SYN packet") raises one alert. No external dependencies —
+pure stdlib struct packing.
 
 Usage: python3 make-sample-pcap.py [output.pcap]
 """
@@ -57,12 +59,18 @@ def udp(sport: int, dport: int, payload: bytes) -> bytes:
     return struct.pack("!HHHH", sport, dport, length, 0) + payload
 
 
-def tcp(sport: int, dport: int, seq: int, ack: int, flags: int, payload: bytes) -> bytes:
-    offset = (5 << 4)
+def tcp(sport: int, dport: int, seq: int, ack: int, flags: int, payload: bytes,
+        options: bytes = b"") -> bytes:
+    options += b"\x00" * (-len(options) % 4)  # pad options to 32-bit words
+    offset = (5 + len(options) // 4) << 4
     return (
         struct.pack("!HHIIBBHHH", sport, dport, seq, ack, offset, flags, 65535, 0, 0)
+        + options
         + payload
     )
+
+
+MSS_1460 = b"\x02\x04\x05\xb4"  # TCP option: maximum segment size 1460
 
 
 MAC_A = b"\x02\x00\x00\x00\x00\x01"
@@ -84,13 +92,17 @@ packets = [
     eth(MAC_B, MAC_A, 0x0800, ipv4("10.0.0.1", "10.0.0.2", 17, udp(40000, 53, DNS_Q))),
     # DNS reply  B -> A
     eth(MAC_A, MAC_B, 0x0800, ipv4("10.0.0.2", "10.0.0.1", 17, udp(53, 40000, DNS_R))),
-    # TCP SYN    A -> B (port 80)
-    eth(MAC_B, MAC_A, 0x0800, ipv4("10.0.0.1", "10.0.0.2", 6, tcp(50000, 80, 1000, 0, 0x02, b""))),
+    # TCP SYN    A -> B (port 80), with an MSS option
+    eth(MAC_B, MAC_A, 0x0800, ipv4("10.0.0.1", "10.0.0.2", 6,
+        tcp(50000, 80, 1000, 0, 0x02, b"", MSS_1460))),
     # TCP SYN-ACK B -> A
     eth(MAC_A, MAC_B, 0x0800, ipv4("10.0.0.2", "10.0.0.1", 6, tcp(80, 50000, 5000, 1001, 0x12, b""))),
     # TCP data with a tiny HTTP GET  A -> B
     eth(MAC_B, MAC_A, 0x0800, ipv4("10.0.0.1", "10.0.0.2", 6,
         tcp(50000, 80, 1001, 5001, 0x18, b"GET / HTTP/1.1\r\nHost: montimage.eu\r\n\r\n"))),
+    # TCP SYN carrying data, on its own flow  A -> B: alert of shipped
+    # mmt-security rule 13 ("Data in SYN packet"), checked by smoke-test.sh
+    eth(MAC_B, MAC_A, 0x0800, ipv4("10.0.0.1", "10.0.0.2", 6, tcp(50001, 80, 1, 0, 0x02, b"hello"))),
 ]
 
 
