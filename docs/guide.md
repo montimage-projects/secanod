@@ -13,7 +13,7 @@ tested)" were not run when the guide was verified; all others were.
 
 All three use one aligned MMT version set: mmt-dpi v1.11.0 (`d9775bf2`),
 mmt-security `a78a4fd4`, mmt-probe `main`. Plugins and rules built with the
-generators therefore load in `mmt-image` (rules within the limits of step 6).
+generators therefore load in `mmt-image` (rules within the limit of step 6).
 Not yet delivered: the LLM Detection
 Engine, the XAI Module, the Event Store and the API Gateway. Architecture:
 [overview.md](overview.md).
@@ -87,12 +87,12 @@ m["main"]()
 EOF
 ```
 
-Security analysis is off in mmt-probe's default configuration; turn it on
-with `-X security.enable=true`:
+Security analysis is on by default in `mmt-image` (add
+`-X security.enable=false` to turn it off for a run):
 
 ```bash
 docker run --rm -v "$PWD/in:/data/input:ro" -v "$PWD/out:/data/output" \
-    "$MMT_IMAGE" -p /data/input/demo.pcap -o /data/output/detect -X security.enable=true
+    "$MMT_IMAGE" -p /data/input/demo.pcap -o /data/output/detect
 grep -h '^10,' out/detect/*.csv
 ```
 
@@ -112,7 +112,7 @@ capabilities are enough.
 ```bash
 mkdir -p out/live
 docker run -d --name mmt-live -v "$PWD/out:/data/output" "$MMT_IMAGE" \
-    --raw -c /opt/mmt/probe/mmt-probe.conf -i eth0 -X security.enable=true \
+    --raw -c /opt/mmt/probe/mmt-probe.conf -i eth0 \
     -X file-output.enable=true -X file-output.output-dir=/data/output/live/
 # A service sharing the probe's network namespace; here 15 s of UDP to port 4433.
 docker run --rm --network container:mmt-live --entrypoint python3 "$PLUGIN_IMAGE" -c '
@@ -123,9 +123,10 @@ docker stop mmt-live && docker logs mmt-live 2>&1 | grep 'got' && docker rm mmt-
 grep -h ',4433,' out/live/*.csv
 ```
 
-**Check:** `got N packets, processed N packets`, and flow reports from
-`"eth0"` for port 4433 (a new file every `stats-period`, 5 s by default). To
-watch an existing container, start the probe with `--network container:<name>`.
+**Check:** `got N packets, processed M packets` (M can be a few less than N),
+and flow reports from `"eth0"` for port 4433 (a new file every `stats-period`,
+5 s by default). To watch an existing container, start the probe with
+`--network container:<name>`.
 
 ## 5. Add a protocol (plugin)
 
@@ -203,10 +204,9 @@ user (uid 1000) must be able to write `rules/`: build the image with
 `--build-arg AGENT_UID=$(id -u)`. Rule syntax and `compile_rule`:
 mmt-security [doc/rule.md](https://github.com/montimage/mmt-security/blob/main/doc/rule.md).
 
-Limits: `compile_rule` resolves names from a table made when mmt-security is
-built; `rule-generator`'s comes from mmt-dpi 1.7.10, so attributes added in
-1.11.0 (e.g. `tcp.mss`) fail ([details](../images/rule-generator/README.md#results-and-compiled-rules)).
-A plugin's protocol (e.g. `QUICK.kind`) needs mmt-security rebuilt with the plugin
+`compile_rule` resolves names from mmt-security's name table, generated from
+mmt-dpi 1.11.0 in both images, so 1.11.0 attributes such as `tcp.mss` work.
+Limit: a plugin's protocol (e.g. `QUICK.kind`) needs mmt-security rebuilt with the plugin
 installed in both images ([upstream](https://github.com/Montimage/mmt-plugin-generator/blob/v0.2.0/docs/user-guide.md#use-the-plugin-in-mmt-security-rules)).
 
 ## 7. Run the plugin and the rule together
@@ -217,7 +217,7 @@ Goal: load both into `mmt-image` and see both work.
 docker run --rm -v "$PWD/in:/data/input:ro" -v "$PWD/out:/data/output" \
     -v "$PWD/work/quick/build/mmtp_quick.so:/opt/mmt/plugins/mmtp_quick.so:ro" \
     -v "$PWD/rules/1000.udp_4433.so:/opt/mmt/security/rules/1000.udp_4433.so:ro" \
-    "$MMT_IMAGE" -p /data/input/demo.pcap -o /data/output/both -X security.enable=true
+    "$MMT_IMAGE" -p /data/input/demo.pcap -o /data/output/both
 grep -h '^10,' out/both/*.csv | cut -d, -f5-8
 grep -h '^100,' out/both/*.csv | cut -d, -f6
 ```
@@ -256,9 +256,9 @@ Target interfaces: [overview.md §6](overview.md#6-interfaces--apis). Today:
 
 | Symptom | Cause and fix |
 |---------|---------------|
-| `generated 0 alerts` and no `is verifying ... rules` line | Security analysis is off by default. Add `-X security.enable=true`. |
+| `generated 0 alerts` and no `is verifying ... rules` line | Security analysis is off: `-X security.enable=false` was given, or a custom `-c` config sets `security.enable = false`. |
 | `lto1: internal compiler error` when building `mmt-image` or `rule-generator` for linux/amd64 on a Mac | gcc crashes under Rosetta in mmt-dpi's LTO link. Build on native amd64 or use the CI images; see [images/README.md](../images/README.md). |
 | `secrulegen doctor` reports `docker DEGRADED`, exit 2 | Expected without the host Docker socket. All other checks must be `ok`. |
 | `mmt-plugin doctor` warns about `install-dir` | Expected. mmt-dpi scans `/opt/mmt/plugins`; mount or copy the `.so` there (step 5). |
-| `compile_rule`: `HALT_SEC: Error 2: Protocol <name>` (or `Attribute <p.a>`) `has not implemented yet` | Not in `rule-generator`'s mmt-security table: a plugin's protocol or a newer attribute (end of step 6). |
+| `compile_rule`: `HALT_SEC: Error 2: Protocol <name>` (or `Attribute <p.a>`) `has not implemented yet` | Not in mmt-dpi 1.11.0's name table: a plugin's protocol (end of step 6) or a misspelled name. |
 | A plugin or rule does not load in `mmt-image` | It must be built for the probe's mmt-dpi and mmt-security versions. Compare the step 2 versions. |

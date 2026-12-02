@@ -14,7 +14,7 @@ in `/opt/mmt/dpi` and an **mmt-security a78a4fd** checkout with `compile_rule`,
 `mmt_sec_standalone` and `rule_info` built. It also has cyberlab v1.4.0, the six
 skills in `/skills`, python3, xmllint, tshark, valgrind, the Docker CLI and an
 unauthenticated `gh`. The MMT refs are the same as [`mmt-image`](../mmt-image/README.md)'s,
-so a rule compiled here loads in mmt-image's `mmt-probe` (limits under
+so a rule compiled here loads in mmt-image's `mmt-probe` (limit under
 [Results and compiled rules](#results-and-compiled-rules)).
 
 **No model and no API key are built in.** You give the model and its endpoint
@@ -36,7 +36,7 @@ volumes.
 | `source` | fetches SecRuleGen at tag `v0.2.0` and fails unless the tag resolves to the pinned commit |
 | `mmt-dpi` | builds mmt-dpi from source (`ENABLESEC=1`, SecRuleGen's flags) into `/opt/mmt` |
 | `secrulegen` | installs `secrulegen` into `/opt/secrulegen` from upstream's `uv.lock` (`uv sync --locked`) |
-| `runtime` | adds the toolchain, tshark, valgrind, gh, cyberlab and an mmt-security clone (branch `main` at the pinned commit) built as the non-root `agent` user |
+| `runtime` | adds the toolchain, tshark, valgrind, gh, cyberlab and an mmt-security clone (branch `main` at the pinned commit, name table regenerated from mmt-dpi 1.11.0) built as the non-root `agent` user |
 
 uv is downloaded from its GitHub release and checked against a pinned sha256
 per architecture. Upstream copies it from `ghcr.io/astral-sh/uv`; downloading it
@@ -108,21 +108,17 @@ write rule files into the checkout inside the image
 [docs/api.md, "Container image"](https://github.com/montimage-projects/security-rule-generator/blob/v0.2.0/docs/api.md#container-image)).
 
 `compile_rule` and `rule_info` are in `/home/agent/mmt-security`. The guide
-(step 6) compiles a rule with them and loads it in `mmt-image`. Two limits:
+(step 6) compiles a rule with them and loads it in `mmt-image`.
 
-- `compile_rule` resolves protocol and attribute names with the
-  `src/dpi/mmt_dpi.h` table committed in mmt-security, generated with mmt-dpi
-  1.7.10; the image does not regenerate it for its mmt-dpi 1.11.0 (`rule_info`
-  prints `dpi version 1.7.10`). Compared with the table `mmt-image` builds from
-  1.11.0, every protocol id and the ids of all 7425 shared attributes are the
-  same, so such rules load and alert in `mmt-image` (guide step 7). But 107
-  attributes added in 1.11.0 are missing (e.g. `tcp.mss`, `ssl.tls_ja4`,
-  `quic_ietf.server_name`, `http2.frame_count`) and a rule using one fails with
-  `Attribute <p.a> has not implemented yet`; `quic_ietf.dst_conn_id`,
-  `src_conn_id` and `token` have a different data type; `http.header` exists
-  only in the old table.
-- A rule on a plugin's protocol needs mmt-security rebuilt with the plugin
-  installed (guide step 6). The image does not do that.
+`compile_rule` resolves protocol and attribute names with mmt-security's
+`src/dpi/mmt_dpi.h` table. The build regenerates it from the image's mmt-dpi
+1.11.0 (`make gen_dpi`), so it is the same table `mmt-image` builds: attributes
+added in 1.11.0 such as `tcp.mss` compile, and `rule_info` prints
+`dpi version 1.11.0`. The regenerated header is the checkout's only
+uncommitted change; the skills leave it out of their commits.
+
+Limit: a rule on a plugin's protocol needs mmt-security rebuilt with the plugin
+installed (guide step 6). The image does not do that.
 
 ### Docker socket: PARTIAL by default, root on the host when mounted
 
@@ -166,7 +162,10 @@ socket**:
    `secrulegen preflight`, which must stop at "no model configured" (exit 64),
    and checks that `gh` has no credentials;
 4. compiles a shipped rule (`rules/1.*.xml`) with `compile_rule … -Werror`,
-   reads it back with `rule_info`, copies the `.so` out and checks it.
+   reads it back with `rule_info`, copies the `.so` out and checks it;
+5. compiles a rule on `tcp.mss`, an attribute added in mmt-dpi 1.11.0, and
+   checks that `rule_info` reports `dpi version 1.11.0` and that the
+   regenerated `src/dpi/mmt_dpi.h` is the only change in the checkout.
 
 It moves files with `docker create`/`docker cp`, never bind mounts, and parses
 JSON inside the image. It therefore runs the same way under plain Docker and
