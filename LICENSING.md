@@ -1,0 +1,46 @@
+# Licensing
+
+This repository's own content is licensed under the Apache License 2.0 (see
+[LICENSE](LICENSE)). Copyright 2026 Montimage. Each component built into the
+images keeps the license its owner declares, as listed below. Questions:
+developer@montimage.eu.
+
+## Components
+
+| Component | In repo / in image | Owner | License | Declared in |
+|---|---|---|---|---|
+| secAnoD repository content (Dockerfiles, `entrypoint.sh` wrappers, smoke tests, `make-sample-pcap.py`, `sample.pcap`, CI configs, docs) | whole repo; the wrapper is `/usr/local/bin/<image>` in each image | Montimage | Apache-2.0 | [LICENSE](LICENSE) |
+| mmt-dpi (v1.11.0, `d9775bf2`) | built from source in `mmt-image` and `rule-generator` (`/opt/mmt`); release `.deb` in `mmt-plugin-generator` | Montimage | Apache-2.0 | [Montimage/mmt-dpi](https://github.com/Montimage/mmt-dpi) |
+| mmt-security (`a78a4fd4`) | `mmt-image` (`/opt/mmt/security`); `rule-generator` (`/home/agent/mmt-security`) | Montimage | Apache-2.0 | [Montimage/mmt-security](https://github.com/Montimage/mmt-security) |
+| mmt-probe (`main`) | `mmt-image` (`/opt/mmt/probe`) | Montimage | Apache-2.0 | [Montimage/mmt-probe](https://github.com/Montimage/mmt-probe) |
+| mmt-plugin (mmt-plugin-generator v0.2.0 wheel) | `mmt-plugin-generator` (`/opt/mmt-plugin`) | Montimage | Apache-2.0 | [Montimage/mmt-plugin-generator](https://github.com/Montimage/mmt-plugin-generator) |
+| SecRuleGen (security-rule-generator v0.2.0, including `/skills`) | `rule-generator` (`/opt/secrulegen`, `/skills`) | Montimage | Apache-2.0 | [montimage-projects/security-rule-generator](https://github.com/montimage-projects/security-rule-generator) |
+| cyberlab (v1.4.0, `530002fb`) | `rule-generator` (`/opt/cyberlab`) | Montimage | Apache-2.0 | [montimage-projects/cyberlab](https://github.com/montimage-projects/cyberlab) |
+| Third-party content: the `ubuntu:24.04` base and its apt packages, the Docker CLI and compose plugin (from `docker:29.0.2-cli`), the `uv` 0.13.9 binary, Python packages (jinja2, markupsafe, SecRuleGen's locked dependencies) | inside the images only, not in this repo | their respective owners | their own licenses | upstream projects; see below |
+
+## Contributions
+
+Contributions are accepted under the repository license, Apache-2.0
+(inbound = outbound, section 5 of the license). See
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+This repository includes contributions from SECASSURED project partners,
+distributed under the repository license (Apache-2.0) with their agreement.
+
+## Third-party software in the published images
+
+The published images are aggregates. This repository's license covers only the
+content listed above as Apache-2.0 and does not relicense anything else in the images.
+
+- The Ubuntu packages keep their own licenses, and some are copyleft. Examples, as
+  their copyright files declare: in every image, `bash` and `coreutils` GPL-3+, `libc6`
+  LGPL-2.1+; in `mmt-plugin-generator` and `rule-generator`, `make` GPL-3+ and `gcc-13`
+  GPL-3+ with the GCC Runtime Library Exception; in `rule-generator`, `tshark` and the
+  Wireshark libraries GPL-2+, `valgrind` GPL-2.0+, `git` and `python3-scapy` GPL-2.
+- License texts: `/usr/share/doc/<package>/copyright` inside each image.
+  `dpkg -l` inside an image lists the exact package versions.
+- Corresponding source for those versions is in the Ubuntu archive:
+  `apt-get source <package>` (with deb-src enabled) or
+  `https://launchpad.net/ubuntu/+source/<package>`.
+- The Docker CLI and compose plugin, `uv` and the Python packages keep their upstream licenses.
+- For a written offer of source for a given published image, contact developer@montimage.eu.

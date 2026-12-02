@@ -1,0 +1,25 @@
+# Local OSS-readiness reports
+.oss-ready/
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+# Secrets and local env
+.env
+.env.*
+*.key
+# Captures and build outputs from local runs (may hold real traffic)
+*.pcap
+*.pcapng
+!images/mmt-image/tests/sample.pcap
+*.so
+# Guide working dirs if run inside the repo
+/in/
+/out/
+/work/
+/rules/

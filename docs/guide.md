@@ -36,7 +36,7 @@ mkdir -p ~/secanod-demo && cd ~/secanod-demo && mkdir -p in out work rules   # l
 ## 2. Get the images
 
 Goal: have the three images, named by `MMT_IMAGE`, `PLUGIN_IMAGE` and
-`RULE_IMAGE`. Pull them from GHCR (not tested):
+`RULE_IMAGE`. Pull them from GHCR:
 
 ```bash
 export MMT_IMAGE=ghcr.io/montimage-projects/mmt-image:latest
@@ -45,7 +45,8 @@ export RULE_IMAGE=ghcr.io/montimage-projects/rule-generator:latest
 docker pull "$MMT_IMAGE" && docker pull "$PLUGIN_IMAGE" && docker pull "$RULE_IMAGE"
 ```
 
-GitLab registry: `<registry-host>/secassured/secassured-technical-components/secanod/<image>:latest`.
+The GitLab pipeline publishes the same images to its project's container registry;
+release tags differ: `X.Y.Z` on GHCR, `vX.Y.Z` on GitLab ([CONTRIBUTING.md](../CONTRIBUTING.md#ci)).
 Images are published only from `main` and `v*` tags: the generator images and
 the aligned `mmt-image` exist only once merged to `main`. If a pull fails or
 the check shows other versions, build:

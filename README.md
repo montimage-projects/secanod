@@ -1,72 +1,77 @@
 # secAnoD
 
-**AI-driven Network Anomaly and Attack Detection** — a [SECASSURED](https://secureflow.assist.ro/secassured)
-security service.
+AI-driven network anomaly and attack detection, delivered as Docker images built on the Montimage MMT toolchain.
 
-secAnoD combines deep packet inspection, rule-based detection, and LLM/SLM-based
-detection to identify cybersecurity incidents in monitored networks and to
-produce explainable alerts for downstream response and orchestration tools.
+[![images](https://github.com/montimage-projects/secanod/actions/workflows/images.yml/badge.svg)](https://github.com/montimage-projects/secanod/actions/workflows/images.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![GHCR](https://img.shields.io/badge/ghcr.io-montimage--projects-blue?logo=docker)](https://github.com/orgs/montimage-projects/packages?repo_name=secanod)
 
-This repository delivers secAnoD as a set of **containerized services** — each
-subcomponent is packaged as a Docker image with a single, well-defined command.
-You run the services you need and compose them into a detection pipeline.
+secAnoD combines deep packet inspection, LTL rule-based detection and LLM-assisted
+rule generation to detect attacks and protocol anomalies in network traffic. Each
+subcomponent ships as a Docker image with one entrypoint command and the
+`/data/input` and `/data/output` volumes; you run the ones you need.
 
-> **New here?** For the full component description — C4 architecture,
-> subcomponents, interfaces and data flows — see **[docs/overview.md](docs/overview.md)**.
+## Quick start
 
----
+Prerequisites: Docker (linux/amd64 or linux/arm64) and git. Analyse the sample
+capture shipped with the repository:
+
+```bash
+git clone https://github.com/montimage-projects/secanod.git && cd secanod
+docker pull ghcr.io/montimage-projects/mmt-image:latest
+mkdir -p out
+docker run --rm -v "$PWD/images/mmt-image/tests:/data/input:ro" -v "$PWD/out:/data/output" \
+    ghcr.io/montimage-projects/mmt-image:latest -p /data/input/sample.pcap -o /data/output
+grep -h '^10,' out/*.csv
+```
+
+The probe log reports `is verifying 95 rules` and `generated 1 alerts`; the grep
+prints the security report of shipped rule 13:
+
+```text
+10,3,"/data/input/sample.pcap",1700000005.005000,13,"detected","evasion","Data in SYN packet.",{...}
+```
+
+To analyse your own capture, mount its directory as `/data/input` and pass
+`-p /data/input/<file>.pcap`. Everything else (live capture, adding a protocol
+plugin, generating or writing a rule, running them together, troubleshooting)
+is in the step-by-step **[deployment and user guide](docs/guide.md)**.
 
 ## Services
 
-Each service lives under [`images/`](images/) and is built and published
-independently by CI. secAnoD is being delivered incrementally; the services
-available today are listed below, and more will be added as they land.
+| Image | Contents | Role |
+|-------|----------|------|
+| [`mmt-image`](images/mmt-image/README.md) | mmt-probe + mmt-dpi + mmt-security | DPI attribute extraction and LTL rule-based detection over PCAP files or live traffic; CSV reports and security alerts |
+| [`mmt-plugin-generator`](images/mmt-plugin-generator/README.md) | `mmt-plugin` 0.2.0 | Offline tool: generate, build and test mmt-dpi protocol parser plugins (`.so`) from a `plugin.yaml` model |
+| [`rule-generator`](images/rule-generator/README.md) | SecRuleGen 0.2.0 (`secrulegen`) | LLM-driven generation and review of mmt-security rules, plus rule compilation |
 
-| Service (image) | Subcomponent | Role |
-|-----------------|--------------|------|
-| **`mmt-image`** | mmt-probe + mmt-dpi + mmt-security | Capture & detection: DPI attribute extraction and LTL rule-based detection over PCAP/live traffic |
-| **`mmt-plugin-generator`** | mmt-plugin-generator (`mmt-plugin` 0.2.0) | Offline tool: generate, build and test protocol parser plugins (`.so`) for mmt-dpi from a `plugin.yaml` model |
-| **`rule-generator`** | Rule Plugin Generator (SecRuleGen 0.2.0, `secrulegen`) | LLM-driven generation and review of mmt-security rules: the rule feedback loop into the LTL rule engine |
+Images: `ghcr.io/montimage-projects/<image>:latest`, multi-arch (linux/amd64,
+linux/arm64). All three are built on one aligned MMT version set (mmt-dpi
+v1.11.0 `d9775bf2`, mmt-security `a78a4fd4`, mmt-probe `main`), so plugins and
+rules from the two generators load in `mmt-image`'s probe
+([build arguments](images/mmt-image/README.md#build-arguments)). To build the
+images from source instead of pulling them, see
+[guide §2](docs/guide.md#2-get-the-images).
 
-All three images are built on one **aligned MMT version set**: mmt-dpi v1.11.0
-(`d9775bf2`), mmt-security `a78a4fd4`, and mmt-probe `main`. Plugins and rules
-produced by the two generators therefore load in `mmt-image`'s probe (see
-[images/mmt-image/README.md](images/mmt-image/README.md#build-arguments)).
+**Status.** These three images are what secAnoD delivers today. The LLM
+Detection Engine (beyond its rule generator), the XAI Module, the Event Store
+and the API Gateway are planned; the target architecture and per-subcomponent
+status are in [docs/overview.md](docs/overview.md).
 
-See [images/README.md](images/README.md) for the directory layout and how a new
-service is added.
+## Configuration
 
----
+`mmt-image` uses the bundled mmt-probe config; override any setting per run with
+`-X <section>.<attr>=<value>` (for example `-X security.enable=false`), or pass
+your own file with `-c`. Plugins and compiled rules are loaded from
+`/opt/mmt/plugins/` and `/opt/mmt/security/rules/`. Options, paths and build
+arguments of each image are in its README under [`images/`](images/README.md).
 
-## Get started
+## Documentation
 
-**[docs/guide.md](docs/guide.md)** is the step-by-step deployment and user
-guide: get the images, detect attacks in a capture, add a protocol plugin, add
-or fix a detection rule, run them together, test, integrate and troubleshoot.
-
-Every service ships as a Docker image with a single entrypoint command (with
-`--help`) and uses the `/data/input` and `/data/output` volumes. Each image's
-README is its reference (contents, build arguments, tests).
-
----
-
-## CI
-
-Both pipelines build every image under `images/*`, run its smoke test on each
-change, and publish to their respective registries on `main` and `v*` tags:
-
-| Pipeline | Config | Registry |
-|----------|--------|----------|
-| GitHub Actions | [`.github/workflows/images.yml`](.github/workflows/images.yml) | GHCR |
-| GitLab CI | [`.gitlab-ci.yml`](.gitlab-ci.yml) | GitLab Container Registry |
-
-Both pipelines are matrix-based, so adding a new service is a one-line change.
-Pull requests / merge requests build and smoke-test images but do **not**
-publish them. GHCR tags: `latest` (default branch), the branch name,
-`sha-<short-sha>` and, on `v*` tags, the version. GitLab tags: `latest`, the
-short commit SHA and, on tags, the tag name.
-
----
+- [docs/guide.md](docs/guide.md): deployment and user guide, with a check for each step.
+- [docs/overview.md](docs/overview.md): component description, C4 architecture, interfaces.
+- [images/README.md](images/README.md): image layout and how to add a service.
+- [CHANGELOG.md](CHANGELOG.md): notable changes.
 
 ## Repository layout
 
@@ -74,7 +79,6 @@ short commit SHA and, on tags, the tag name.
 .
 ├── README.md                 # this page
 ├── docs/
-│   ├── about.md              # project, partners, funding
 │   ├── guide.md              # deployment and user guide
 │   └── overview.md           # secAnoD component & architecture description
 ├── images/                   # one directory per service image
@@ -86,22 +90,32 @@ short commit SHA and, on tags, the tag name.
 │   │   └── tests/
 │   ├── mmt-plugin-generator/ # protocol parser plugin generator (mmt-plugin)
 │   └── rule-generator/       # LLM-driven rule generator (SecRuleGen)
-├── .github/workflows/images.yml
-└── .gitlab-ci.yml
+├── .github/                  # CI workflow, issue/PR templates, Dependabot
+├── .gitlab/                  # GitLab issue/MR templates
+├── .gitlab-ci.yml
+├── CHANGELOG.md · CONTRIBUTING.md · CODE_OF_CONDUCT.md · SECURITY.md
+└── LICENSE · LICENSING.md
 ```
 
-New services are added as `images/<service>/` and registered in the two CI
-matrices; the rest of the tooling picks them up automatically.
+## CI
 
----
+GitHub Actions ([`images.yml`](.github/workflows/images.yml)) and GitLab CI
+([`.gitlab-ci.yml`](.gitlab-ci.yml)) build and smoke-test every image on each
+change and publish multi-arch images to GHCR and the GitLab Container Registry.
+Triggers, tags and registries: [CONTRIBUTING.md](CONTRIBUTING.md#ci).
 
-## About
+## Contributing
 
-secAnoD is part of the [SECASSURED](https://secureflow.assist.ro/secassured)
-project and is developed by Montimage. Project, work package, partners and
-funding acknowledgment: [docs/about.md](docs/about.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
+Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-See the project consortium agreement. License to be confirmed with the
-coordinator (SINTEF).
+Apache-2.0 for this repository's content ([LICENSE](LICENSE)). Components
+built into the images keep their own licenses: [LICENSING.md](LICENSING.md).
+
+## Acknowledgment
+
+secAnoD is developed by Montimage within the SECASSURED project.
+
+Funded by the European Union. Views and opinions expressed are however those of the author(s) only and do not necessarily reflect those of the European Union or the European Cybersecurity Industrial, Technology and Research Competence Centre. Neither the European Union nor the granting authority can be held responsible for them.

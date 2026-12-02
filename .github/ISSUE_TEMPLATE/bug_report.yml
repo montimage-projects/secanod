@@ -1,0 +1,66 @@
+name: Bug report
+description: Report a problem with a secAnoD image
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Do not report security vulnerabilities here: follow SECURITY.md instead.
+  - type: dropdown
+    id: image
+    attributes:
+      label: Image
+      options:
+        - mmt-image
+        - mmt-plugin-generator
+        - rule-generator
+    validations:
+      required: true
+  - type: input
+    id: reference
+    attributes:
+      label: Image reference
+      description: Tag or digest, and where it comes from (GHCR, GitLab registry or local build).
+      placeholder: ghcr.io/montimage-projects/mmt-image:latest
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Host platform
+      description: Architecture (amd64/arm64), OS and Docker version.
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Component versions
+      description: Output of `docker run --rm <image> --version` (mmt-image) or `docker run --rm <image> versions` (the generators).
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Exact command
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant output. Remove any sensitive data (captures, keys, internal addresses).
+      render: text
