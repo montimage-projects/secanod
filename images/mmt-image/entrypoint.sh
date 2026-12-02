@@ -37,6 +37,8 @@ OPTIONS:
                           stderr are still shown). Default: stdout only.
     -X attr=value         Pass a config override straight to mmt-probe. Repeatable.
                           e.g. -X file-output.output-file=report
+                          Security analysis (mmt-security rules) is on by
+                          default; -X security.enable=false turns it off.
     --no-file-output      Do NOT auto-enable the file-output channel (use when
                           your config/-X selects redis/kafka/mongodb/socket).
     --raw ...             Pass every remaining argument verbatim to mmt-probe and

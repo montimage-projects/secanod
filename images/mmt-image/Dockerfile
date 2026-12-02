@@ -125,6 +125,20 @@ COPY --from=builder /etc/ld.so.conf.d/mmt-dpi.conf /etc/ld.so.conf.d/mmt-dpi.con
 RUN ln -sf /opt/mmt/probe/bin/probe /usr/bin/mmt-probe \
     && ldconfig
 
+# Security analysis on by default: mmt-probe's bundled config ships with
+# `security.enable = false`, so the probe would run no rules and raise no
+# alerts. Set it in the config (not in the wrapper) so it also applies to
+# `--raw` runs such as live capture. Only the `enable` line inside the
+# `security { ... }` block is changed; the build fails unless exactly that one
+# line changed. Opt out per run with `-X security.enable=false`.
+RUN conf=/opt/mmt/probe/mmt-probe.conf \
+    && cp "$conf" /tmp/mmt-probe.conf.orig \
+    && sed -i '/^security *{/,/^}/ s/^\( *enable *= *\)false/\1true/' "$conf" \
+    && sed -n '/^security *{/,/^}/p' "$conf" | grep -qE '^ *enable *= *true' \
+    && [ "$(diff /tmp/mmt-probe.conf.orig "$conf" | grep -c '^>')" = 1 ] \
+    || { echo "mmt-probe.conf: failed to set security.enable = true" >&2; exit 1; } \
+    && rm /tmp/mmt-probe.conf.orig
+
 # Belt-and-suspenders so libraries resolve even if ld.so cache is bypassed.
 ENV LD_LIBRARY_PATH=/opt/mmt/dpi/lib:/opt/mmt/security/lib
 
