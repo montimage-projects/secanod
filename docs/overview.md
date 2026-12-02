@@ -83,12 +83,19 @@ C4 diagrams are maintained in the reference architecture book (`secassured/archi
 | 5.1 | **mmt-probe** (Capture & Detection Host) | Captures raw traffic / ingests pre-processed data; drives DPI and rule-based detection; forwards parsed events to the LLM Detection Engine and stats/alerts to mmt-operator |
 | 5.2 | **mmt-dpi** (Deep Packet Inspection) | Embedded C library; parses protocols, extracts attributes, loads parser plugins (`.so`) |
 | 5.3 | **mmt-security** (LTL Rule Engine) | Embedded C library; evaluates LTL rules over attribute streams; accepts generated rules (feedback loop) |
-| 5.4 | **mmt-plugin-generator** (Offline Tool) | Java tool generating protocol parser plugins (`.so`) consumed by mmt-dpi |
+| 5.4 | **mmt-plugin-generator** (Offline Tool) | Python `mmt-plugin` CLI (0.2.0; replaces the retired Java tool) generating, building and testing protocol parser plugins (`.so`) consumed by mmt-dpi — service image `mmt-plugin-generator` |
 | 5.5 | **mmt-operator** (Visualization) | JS web app; persists stats/alerts, provides dashboards and probe management |
 | 5.6 | **LLM Detection Engine** | Python/PyTorch; Offline ML Lifecycle (model selection, golden dataset, evaluation, fine-tuning via LoRA/QLoRA/PEFT, model registry) + Runtime Detection (M-Agent Orchestrator, Anomaly Classifier, APT Detector, Incident Predictor, Rule Plugin Generator) |
 | 5.7 | **Event Store** | Time-series DB for baselines, alerts, and training data |
 | 5.8 | **API Gateway** | FastAPI; REST endpoints for alerts/stats/config; egress of STIX alerts to secAISOAR |
 | 5.9 | **XAI Module** | Python; root-cause analysis and human-readable explanations; events/KG data to SecOpsTwin |
+
+The **Rule Plugin Generator** of the LLM Detection Engine (5.6) and its feedback loop into
+mmt-security (5.3) are implemented by **SecRuleGen 0.2.0** (`secrulegen`, service image
+`rule-generator`): an LLM agent that turns an attack description, CVE or ATT&CK id into a tested
+mmt-security XML rule, converts Snort/Suricata rules, and reviews existing rules against reported
+false positives/negatives. Its rules are compiled against the same mmt-dpi / mmt-security versions
+as `mmt-probe`, so they load in the rule engine.
 
 ## 6. Interfaces & APIs
 

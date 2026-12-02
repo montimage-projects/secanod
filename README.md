@@ -25,6 +25,13 @@ available today are listed below, and more will be added as they land.
 | Service (image) | Subcomponent | Role |
 |-----------------|--------------|------|
 | **`mmt-image`** | mmt-probe + mmt-dpi + mmt-security | Capture & detection: DPI attribute extraction and LTL rule-based detection over PCAP/live traffic |
+| **`mmt-plugin-generator`** | mmt-plugin-generator (`mmt-plugin` 0.2.0) | Offline tool: generate, build and test protocol parser plugins (`.so`) for mmt-dpi from a `plugin.yaml` model |
+| **`rule-generator`** | Rule Plugin Generator (SecRuleGen 0.2.0, `secrulegen`) | LLM-driven generation and review of mmt-security rules: the rule feedback loop into the LTL rule engine |
+
+All three images are built on one **aligned MMT version set**: mmt-dpi v1.11.0
+(`d9775bf2`), mmt-security `a78a4fd4`, and mmt-probe `main`. Plugins and rules
+produced by the two generators therefore load in `mmt-image`'s probe (see
+[images/mmt-image/README.md](images/mmt-image/README.md#build-arguments)).
 
 See [images/README.md](images/README.md) for the directory layout and how a new
 service is added.
@@ -113,6 +120,48 @@ channels and build options in **[images/mmt-image/README.md](images/mmt-image/RE
 
 ---
 
+## Quick start — `mmt-plugin-generator` (protocol parser plugins)
+
+The entrypoint is the `mmt-plugin` CLI. Create a plugin project for a protocol
+on UDP port 4433, then generate, build and test its `.so` against mmt-dpi
+1.11.0:
+
+```bash
+mkdir -p work
+docker run --rm -v "$PWD/work:/data/output" ghcr.io/montimage-projects/mmt-plugin-generator:latest \
+    init quick --id 960 --parent udp:dport=4433
+docker run --rm -v "$PWD/work:/data/output" ghcr.io/montimage-projects/mmt-plugin-generator:latest \
+    -C quick test          # -> work/quick/build/mmtp_quick.so
+```
+
+Copy the `.so` into `/opt/mmt/plugins/` of `mmt-image` to use it in the probe.
+See **[images/mmt-plugin-generator/README.md](images/mmt-plugin-generator/README.md)**.
+
+---
+
+## Quick start — `rule-generator` (LLM-driven mmt-security rules)
+
+The entrypoint is the `secrulegen` CLI. The image has no model or API key built
+in. Point it at your own model at run time, for example an on-premises vLLM
+server:
+
+```bash
+docker run --rm ghcr.io/montimage-projects/rule-generator:latest doctor   # exit 2 without a Docker socket (expected)
+
+mkdir -p work
+docker run --rm -v "$PWD/work:/data/output" ghcr.io/montimage-projects/rule-generator:latest \
+    run mmt-rule-generator CVE-2021-44228 --unattended --json \
+    --model openai:<served-model> --base-url http://<vllm-host>:8000/v1 \
+    --work /data/output/run1
+```
+
+Use external LLM APIs only with public data. Without the host Docker socket a
+run ends at most PARTIAL. Mounting the socket gives the container root on the
+host, so do that only on a dedicated test host. See
+**[images/rule-generator/README.md](images/rule-generator/README.md)**.
+
+---
+
 ## How services are built and published (CI)
 
 Both pipelines build every image under `images/*`, run its smoke test on each
@@ -138,11 +187,13 @@ publish them.
 │   └── overview.md           # secAnoD component & architecture description
 ├── images/                   # one directory per service image
 │   ├── README.md             # the service pattern + how to add a new one
-│   └── mmt-image/            # capture & detection service (available)
-│       ├── Dockerfile
-│       ├── entrypoint.sh
-│       ├── README.md
-│       └── tests/
+│   ├── mmt-image/            # capture & detection service
+│   │   ├── Dockerfile
+│   │   ├── entrypoint.sh
+│   │   ├── README.md
+│   │   └── tests/
+│   ├── mmt-plugin-generator/ # protocol parser plugin generator (mmt-plugin)
+│   └── rule-generator/       # LLM-driven rule generator (SecRuleGen)
 ├── .github/workflows/images.yml
 └── .gitlab-ci.yml
 ```

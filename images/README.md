@@ -6,15 +6,32 @@ by CI.
 
 ```
 images/
-└── mmt-image/          # MMT capture & detection service (mmt-probe + mmt-dpi + mmt-security)
+├── mmt-image/              # MMT capture & detection service (mmt-probe + mmt-dpi + mmt-security)
+│   ├── Dockerfile
+│   ├── entrypoint.sh       # single-command wrapper
+│   ├── README.md
+│   └── tests/
+│       ├── sample.pcap
+│       ├── make-sample-pcap.py
+│       └── smoke-test.sh
+├── mmt-plugin-generator/   # mmt-dpi protocol plugin generator (mmt-plugin 0.2.0 + mmt-dpi 1.11.0)
+│   ├── Dockerfile
+│   ├── entrypoint.sh       # wraps the mmt-plugin CLI
+│   ├── requirements.txt    # hash-pinned Python deps of the wheel
+│   ├── README.md
+│   └── tests/
+│       └── smoke-test.sh
+└── rule-generator/         # LLM-driven mmt-security rule generator (SecRuleGen 0.2.0)
     ├── Dockerfile
-    ├── entrypoint.sh   # single-command wrapper
+    ├── entrypoint.sh       # wraps the secrulegen CLI
     ├── README.md
     └── tests/
-        ├── sample.pcap
-        ├── make-sample-pcap.py
         └── smoke-test.sh
 ```
+
+All images share one aligned MMT version set (mmt-dpi v1.11.0 `d9775bf2`,
+mmt-security `a78a4fd4`, mmt-probe `main`). Change it in every image at once
+(see [mmt-image/README.md](mmt-image/README.md#build-arguments)).
 
 ## Adding a new service
 
@@ -39,3 +56,5 @@ amd64-only), so its arm64 build is slower and runs only on publish.
 | Service | Purpose | Docs |
 |---------|---------|------|
 | `mmt-image` | Offline PCAP analysis via the MMT toolchain | [images/mmt-image/README.md](mmt-image/README.md) |
+| `mmt-plugin-generator` | Generate, build and test mmt-dpi protocol parser plugins (`mmt-plugin`) | [images/mmt-plugin-generator/README.md](mmt-plugin-generator/README.md) |
+| `rule-generator` | LLM-driven generation and review of mmt-security rules (SecRuleGen `secrulegen`) | [images/rule-generator/README.md](rule-generator/README.md) |
