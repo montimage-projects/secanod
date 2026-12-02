@@ -21,7 +21,8 @@ LABEL org.opencontainers.image.title="mmt-operator" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.version="${MMT_OPERATOR_VERSION}"
 
-COPY --chmod=0755 entrypoint.sh /usr/local/bin/mmt-operator
+# Plain COPY keeps the 0755 mode recorded in git; --chmod would need BuildKit.
+COPY entrypoint.sh /usr/local/bin/mmt-operator
 
 # Reports from mmt-image (file output) are read, then deleted, from here.
 VOLUME ["/data/reports"]
