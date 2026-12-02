@@ -24,16 +24,30 @@ libraries `mmt-probe` links.
 
 | ARG | Default | Purpose |
 |-----|---------|---------|
-| `MMT_DPI_REF` | `6b1c9f53…` (commit) | git branch, tag or commit of mmt-dpi |
-| `MMT_SECURITY_REF` | `v1.2.20` | git branch, tag or commit of mmt-security |
+| `MMT_DPI_REF` | `d9775bf2…` (commit, mmt-dpi v1.11.0) | git branch, tag or commit of mmt-dpi |
+| `MMT_SECURITY_REF` | `a78a4fd4…` (commit on mmt-security `main`) | git branch, tag or commit of mmt-security |
 | `MMT_PROBE_REF` | `main` | git branch, tag or commit of mmt-probe |
 | `MMT_PROBE_MODULES` | `SECURITY_MODULE PCAP_DUMP_MODULE SOCKET_MODULE QOS_MODULE` | mmt-probe modules to compile in |
 
-The three refs default to the versions upstream `mmt-probe` validates against in
-[`script/install-from-source.sh`](https://github.com/montimage/mmt-probe/blob/main/script/install-from-source.sh).
-They are not arbitrary: `mmt-dpi` `main` has since moved symbols out of
-`libmmt_core` that `mmt-probe` links directly, so overriding `MMT_DPI_REF` with a
-newer ref breaks the probe link step.
+The refs default to the **secAnoD aligned MMT version set**, which all service
+images share so that what the generators produce loads in this probe:
+
+| Module | Pin |
+|--------|-----|
+| mmt-dpi | v1.11.0 = `d9775bf2bfac8f617ff764c8a1db2c6f98e388f6` |
+| mmt-security | `a78a4fd4a33a3c4e218c1c4c11e7e1e23b6c7dff` (Montimage/mmt-security `main`) |
+| mmt-probe | `main` |
+
+[`mmt-plugin-generator`](../mmt-plugin-generator/README.md) installs the same
+mmt-dpi release (so its `.so` plugins match this probe's mmt-dpi) and
+[`rule-generator`](../rule-generator/README.md) builds the same mmt-dpi and
+mmt-security commits (so its compiled rules match this probe's mmt-security).
+Change the pins in all three images together.
+
+The pins are not arbitrary: some `mmt-dpi` refs (e.g. v1.10.x) moved symbols out
+of `libmmt_core` that `mmt-probe` links directly, so overriding `MMT_DPI_REF`
+with an untested ref can break the probe link step. v1.11.0 links cleanly
+against `mmt-probe` `main`.
 
 The default module set needs **no** third-party source libraries, so the image
 builds quickly and reliably. To enable the Redis / Kafka / MongoDB / MQTT output
