@@ -10,8 +10,9 @@ tested)" were not run when the guide was verified; all others were.
 - `mmt-image`: mmt-probe (mmt-dpi + mmt-security) over traffic; writes reports and security alerts.
 - `mmt-plugin-generator`: builds mmt-dpi protocol parser plugins (`.so`) with `mmt-plugin` 0.2.0.
 - `rule-generator`: generates and reviews mmt-security rules with an LLM (SecRuleGen 0.2.0); compiles rules.
+- `mmt-operator`: web dashboard (mmt-operator 1.7.8) that stores `mmt-image` reports in MongoDB and shows the alerts.
 
-All three use one aligned MMT version set: mmt-dpi v1.11.0 (`d9775bf2`),
+The three MMT images use one aligned MMT version set: mmt-dpi v1.11.0 (`d9775bf2`),
 mmt-security `a78a4fd4`, mmt-probe `main`. Plugins and rules built with the
 generators therefore load in `mmt-image` (rules within the limit of step 6).
 Not yet delivered: the LLM Detection
@@ -35,38 +36,41 @@ mkdir -p ~/secanod-demo && cd ~/secanod-demo && mkdir -p in out work rules   # l
 
 ## 2. Get the images
 
-Goal: have the three images, named by `MMT_IMAGE`, `PLUGIN_IMAGE` and
-`RULE_IMAGE`. Pull them from GHCR:
+Goal: have the four images, named by `MMT_IMAGE`, `PLUGIN_IMAGE`,
+`RULE_IMAGE` and `OPERATOR_IMAGE`. Pull them from GHCR:
 
 ```bash
 export MMT_IMAGE=ghcr.io/montimage-projects/mmt-image:latest
 export PLUGIN_IMAGE=ghcr.io/montimage-projects/mmt-plugin-generator:latest
 export RULE_IMAGE=ghcr.io/montimage-projects/rule-generator:latest
-docker pull "$MMT_IMAGE" && docker pull "$PLUGIN_IMAGE" && docker pull "$RULE_IMAGE"
+export OPERATOR_IMAGE=ghcr.io/montimage-projects/mmt-operator:latest
+docker pull "$MMT_IMAGE" && docker pull "$PLUGIN_IMAGE" && docker pull "$RULE_IMAGE" && docker pull "$OPERATOR_IMAGE"
 ```
 
 The GitLab pipeline publishes the same images to its project's container registry;
 release tags differ: `X.Y.Z` on GHCR, `vX.Y.Z` on GitLab ([CONTRIBUTING.md](../CONTRIBUTING.md#ci)).
-Images are published only from `main` and `v*` tags: the generator images and
-the aligned `mmt-image` exist only once merged to `main`. If a pull fails or
+Images are published only from `main` and `v*` tags: the generator images,
+`mmt-operator` and the aligned `mmt-image` exist only once merged to `main`. If a pull fails or
 the check shows other versions, build:
 
 ```bash
 docker build -t mmt-image "$REPO/images/mmt-image"
 docker build -t mmt-plugin-generator "$REPO/images/mmt-plugin-generator"
 docker build -t rule-generator "$REPO/images/rule-generator"
-export MMT_IMAGE=mmt-image PLUGIN_IMAGE=mmt-plugin-generator RULE_IMAGE=rule-generator
+docker build -t mmt-operator "$REPO/images/mmt-operator"
+export MMT_IMAGE=mmt-image PLUGIN_IMAGE=mmt-plugin-generator RULE_IMAGE=rule-generator OPERATOR_IMAGE=mmt-operator
 ```
 
 ```bash
 docker run --rm "$MMT_IMAGE" --version
 docker run --rm "$PLUGIN_IMAGE" versions
 docker run --rm "$RULE_IMAGE" versions
+docker run --rm "$OPERATOR_IMAGE" --version
 ```
 
 **Check:** `MMT-DPI 1.11.0 (d9775bf)` and `MMT-Security 1.2.20 (a78a4fd ...)`;
 `mmt-dpi: 1.11.0-d9775bf2`; `secrulegen: 0.2.0`, `mmt-dpi: 1.11.0`,
-`mmt-security: a78a4fd4...`. Build details: [images/README.md](../images/README.md).
+`mmt-security: a78a4fd4...`; `mmt-operator 1.7.8 (0453a39)`. Build details: [images/README.md](../images/README.md).
 
 ## 3. Detect attacks in a capture
 
@@ -228,7 +232,33 @@ rule list includes `1000`, and `generated 2 alerts`. The greps print
 `13,"detected","evasion","Data in SYN packet."`,
 `1000,"detected","attack","UDP datagram to port 4433"` and a flow with `960`.
 
-## 8. Test the images
+## 8. Visualise reports with mmt-operator
+
+Goal: see the alerts of step 3 in mmt-operator. The
+[compose example](../images/mmt-operator/compose.yaml) starts MongoDB and the
+operator, then runs `mmt-image` once on a capture; the probe's reports go
+through a shared volume to the operator, which stores them in MongoDB.
+
+```bash
+export COMPOSE_FILE="$REPO/images/mmt-operator/compose.yaml" INPUT_DIR="$PWD/in" PCAP=demo.pcap
+docker compose up -d --wait            # mongo + operator, healthy
+docker compose run --rm probe          # MMT_IMAGE on in/demo.pcap
+curl -s -c out/op.cookies -o /dev/null -d 'username=admin&password=mmt2nm' http://127.0.0.1:8080/
+curl -s -b out/op.cookies -G --data-urlencode 'query=[{"$match":{}}]' \
+    http://127.0.0.1:8080/api/security/aggregate
+```
+
+**Check:** the probe says `generated 1 alerts`; the API returns
+`{"data":[[10,3,"/data/input/demo.pcap",...,13,"detected","evasion","Data in SYN packet.",...]],...}`,
+one alert per probe run (if `data` is empty, the operator has not read the
+files yet: repeat after a few seconds). The dashboard is at
+http://127.0.0.1:8080 (loopback only);
+change the default login (admin / mmt2nm) at `/change-password`. Stop and
+delete the data with `docker compose down -v`. Variables and limits:
+[image README](../images/mmt-operator/README.md); the UI itself:
+[mmt-operator](https://github.com/Montimage/mmt-operator#readme).
+
+## 9. Test the images
 
 Goal: run the smoke tests that CI runs.
 
@@ -236,13 +266,14 @@ Goal: run the smoke tests that CI runs.
 IMAGE="$MMT_IMAGE" "$REPO/images/mmt-image/tests/smoke-test.sh"
 IMAGE="$PLUGIN_IMAGE" "$REPO/images/mmt-plugin-generator/tests/smoke-test.sh"
 IMAGE="$RULE_IMAGE" "$REPO/images/rule-generator/tests/smoke-test.sh"
+IMAGE="$OPERATOR_IMAGE" "$REPO/images/mmt-operator/tests/smoke-test.sh"
 ```
 
 **Check:** each ends with `smoke test PASSED for <image>`. CI runs them on
 every pull/merge request and publishes only from `main` and `v*` tags:
 [README, CI](../README.md#ci).
 
-## 9. Integrate with other components
+## 10. Integrate with other components
 
 Target interfaces: [overview.md §6](overview.md#6-interfaces--apis). Today:
 
@@ -253,7 +284,7 @@ Target interfaces: [overview.md §6](overview.md#6-interfaces--apis). Today:
   and mmt-probe's [Kafka guide](https://github.com/montimage/mmt-probe/blob/main/docs/guide/run-with-kafka-using-mmt-containers.md).
 - STIX alert output is not in mmt-probe `main` yet, so no image produces STIX.
 
-## 10. Troubleshooting
+## 11. Troubleshooting
 
 | Symptom | Cause and fix |
 |---------|---------------|
@@ -262,4 +293,5 @@ Target interfaces: [overview.md §6](overview.md#6-interfaces--apis). Today:
 | `secrulegen doctor` reports `docker DEGRADED`, exit 2 | Expected without the host Docker socket. All other checks must be `ok`. |
 | `mmt-plugin doctor` warns about `install-dir` | Expected. mmt-dpi scans `/opt/mmt/plugins`; mount or copy the `.so` there (step 5). |
 | `compile_rule`: `HALT_SEC: Error 2: Protocol <name>` (or `Attribute <p.a>`) `has not implemented yet` | Not in mmt-dpi 1.11.0's name table: a plugin's protocol (end of step 6) or a misspelled name. |
+| `mmt-operator: ERROR: MongoDB at ... is not reachable` | The operator found no MongoDB at `MONGO_HOST:MONGO_PORT`. With the compose example, check `docker compose ps mongo`. |
 | A plugin or rule does not load in `mmt-image` | It must be built for the probe's mmt-dpi and mmt-security versions. Compare the step 2 versions. |

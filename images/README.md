@@ -21,17 +21,26 @@ images/
 │   ├── README.md
 │   └── tests/
 │       └── smoke-test.sh
-└── rule-generator/         # LLM-driven mmt-security rule generator (SecRuleGen 0.2.0)
+├── rule-generator/         # LLM-driven mmt-security rule generator (SecRuleGen 0.2.0)
+│   ├── Dockerfile
+│   ├── entrypoint.sh       # wraps the secrulegen CLI
+│   ├── README.md
+│   └── tests/
+│       └── smoke-test.sh
+└── mmt-operator/           # web dashboard for MMT reports (official mmt-operator 1.7.8 image)
     ├── Dockerfile
-    ├── entrypoint.sh       # wraps the secrulegen CLI
+    ├── entrypoint.sh       # renders the config from env, then starts mmt-operator
+    ├── compose.yaml        # mongo + operator + one-shot mmt-image probe
     ├── README.md
     └── tests/
         └── smoke-test.sh
 ```
 
-All images share one aligned MMT version set (mmt-dpi v1.11.0 `d9775bf2`,
-mmt-security `a78a4fd4`, mmt-probe `main`). Change it in every image at once
-(see [mmt-image/README.md](mmt-image/README.md#build-arguments)).
+The three MMT images share one aligned MMT version set (mmt-dpi v1.11.0
+`d9775bf2`, mmt-security `a78a4fd4`, mmt-probe `main`). Change it in all three
+at once (see [mmt-image/README.md](mmt-image/README.md#build-arguments)).
+`mmt-operator` contains none of them: it wraps the official upstream image,
+pinned by digest, and only reads the probe's reports.
 
 ## Adding a new service
 

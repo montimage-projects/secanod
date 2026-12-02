@@ -77,7 +77,7 @@ twin/response components of the SECASSURED ecosystem.
 | 5.2 | **mmt-dpi** (Deep Packet Inspection) | Embedded C library; parses protocols, extracts attributes, loads parser plugins (`.so`) | Delivered (`mmt-image`) |
 | 5.3 | **mmt-security** (LTL Rule Engine) | Embedded C library; evaluates LTL rules over attribute streams; accepts generated rules (feedback loop) | Delivered (`mmt-image`) |
 | 5.4 | **mmt-plugin-generator** (Offline Tool) | Python `mmt-plugin` CLI (0.2.0; replaces the retired Java tool) generating, building and testing protocol parser plugins (`.so`) consumed by mmt-dpi — service image `mmt-plugin-generator` | Delivered (`mmt-plugin-generator`) |
-| 5.5 | **mmt-operator** (Visualization) | JS web app; persists stats/alerts, provides dashboards and probe management | Upstream, not packaged here |
+| 5.5 | **mmt-operator** (Visualization) | JS web app; persists stats/alerts, provides dashboards and probe management | Delivered (`mmt-operator`) |
 | 5.6 | **LLM Detection Engine** | Python/PyTorch; Offline ML Lifecycle (model selection, golden dataset, evaluation, fine-tuning via LoRA/QLoRA/PEFT, model registry) + Runtime Detection (M-Agent Orchestrator, Anomaly Classifier, APT Detector, Incident Predictor, Rule Plugin Generator) | Partly: Rule Plugin Generator delivered (`rule-generator`); rest planned |
 | 5.7 | **Event Store** | Time-series DB for baselines, alerts, and training data | Planned |
 | 5.8 | **API Gateway** | FastAPI; REST endpoints for alerts/stats/config; egress of STIX alerts to secAISOAR | Planned |

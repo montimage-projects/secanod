@@ -28,7 +28,8 @@ IMAGE=<image> images/<image>/tests/smoke-test.sh   # must end with "smoke test P
 - New service: follow [images/README.md](images/README.md#adding-a-new-service).
   Register it in the `image` matrix of `.github/workflows/images.yml` (both the
   `build` and `merge` jobs). The GitLab CI matrix is updated by the maintainers.
-- The three images share one aligned MMT version set (mmt-dpi, mmt-security,
+- The three MMT images (`mmt-image`, `mmt-plugin-generator`,
+  `rule-generator`) share one aligned MMT version set (mmt-dpi, mmt-security,
   mmt-probe). Change the pins in all three images together; see
   [images/mmt-image/README.md](images/mmt-image/README.md#build-arguments).
 
@@ -36,7 +37,9 @@ IMAGE=<image> images/<image>/tests/smoke-test.sh   # must end with "smoke test P
 
 - Commit messages and PR titles follow
   [Conventional Commits](https://www.conventionalcommits.org/) (`type(scope): summary`).
-- Shell scripts start with `#!/usr/bin/env bash` and must pass
+- Shell scripts start with `#!/usr/bin/env bash` (except
+  `images/mmt-operator/entrypoint.sh`: POSIX `sh`, the alpine base has no
+  bash) and must pass
   `shellcheck -S warning images/*/entrypoint.sh images/*/tests/smoke-test.sh`.
   [hadolint](https://github.com/hadolint/hadolint) is recommended for Dockerfiles
   but not enforced.
