@@ -80,6 +80,7 @@ arguments of each image are in its README under [`images/`](images/README.md).
 ├── README.md                 # this page
 ├── docs/
 │   ├── guide.md              # deployment and user guide
+│   ├── images/               # EU emblem (funding acknowledgment)
 │   └── overview.md           # secAnoD component & architecture description
 ├── images/                   # one directory per service image
 │   ├── README.md             # the service pattern + how to add a new one
@@ -115,6 +116,11 @@ Apache-2.0 for this repository's content ([LICENSE](LICENSE)). Components
 built into the images keep their own licenses: [LICENSING.md](LICENSING.md).
 
 ## Acknowledgment
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/eu-funded-neg.png">
+  <img src="docs/images/eu-funded-pos.png" alt="Funded by the European Union" width="320">
+</picture>
 
 secAnoD is developed by Montimage within the SECASSURED project.
 
