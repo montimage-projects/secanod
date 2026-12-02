@@ -16,6 +16,7 @@ developer@montimage.eu.
 | mmt-plugin (mmt-plugin-generator v0.2.0 wheel) | `mmt-plugin-generator` (`/opt/mmt-plugin`) | Montimage | Apache-2.0 | [Montimage/mmt-plugin-generator](https://github.com/Montimage/mmt-plugin-generator) |
 | SecRuleGen (security-rule-generator v0.2.0, including `/skills`) | `rule-generator` (`/opt/secrulegen`, `/skills`) | Montimage | Apache-2.0 | [montimage-projects/security-rule-generator](https://github.com/montimage-projects/security-rule-generator) |
 | cyberlab (v1.4.0, `530002fb`) | `rule-generator` (`/opt/cyberlab`) | Montimage | Apache-2.0 | [montimage-projects/cyberlab](https://github.com/montimage-projects/cyberlab) |
+| EU emblem with the funding statement (`docs/images/eu-funded-pos.png`, `docs/images/eu-funded-neg.png`), unmodified files from the European Commission's official download centre | repo only | European Union | not covered by this repository's license; use governed by the EU emblem rules | [European Commission: communicating and raising EU visibility](https://commission.europa.eu/funding-tenders/managing-your-project/communicating-and-raising-eu-visibility_en) |
 | Third-party content: the `ubuntu:24.04` base and its apt packages, the Docker CLI and compose plugin (from `docker:29.0.2-cli`), the `uv` 0.13.9 binary, Python packages (jinja2, markupsafe, SecRuleGen's locked dependencies) | inside the images only, not in this repo | their respective owners | their own licenses | upstream projects; see below |
 
 ## Contributions
