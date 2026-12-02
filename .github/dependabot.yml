@@ -1,0 +1,14 @@
+version: 2
+updates:
+  # GitHub Actions only. Not covered on purpose:
+  # - docker: ubuntu:24.04 must not move (the mmt-dpi .deb targets it), and the
+  #   docker CLI FROM uses an ARG that Dependabot cannot update.
+  # - pip: images/mmt-plugin-generator/requirements.txt is a hash-pinned export
+  #   of upstream's lock and changes only with MMT_PLUGIN_VERSION.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]

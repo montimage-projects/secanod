@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/montimage-projects/secanod/blob/main/SECURITY.md
+    about: Do not open a public issue. Follow the reporting process in SECURITY.md.

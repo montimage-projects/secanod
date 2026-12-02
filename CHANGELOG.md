@@ -1,0 +1,43 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- `mmt-image`: mmt-probe + mmt-dpi + mmt-security behind one wrapper, with a
+  smoke test on a synthetic `sample.pcap` (`b6179fc`).
+- `mmt-plugin-generator` image: mmt-plugin 0.2.0, hash-pinned (`502610f`).
+- `rule-generator` image: SecRuleGen 0.2.0 (`secrulegen`), no model or key
+  built in (`3129a38`).
+- CI on GitHub Actions and GitLab CI: build, smoke test and publish multi-arch
+  (amd64 + arm64) images (`b6179fc`, `2290542`, `3531137`, `4d07ffb`).
+- Deployment and user guide `docs/guide.md` and component overview
+  (`bcd0650`, `0df72ae`, `1c0d83c`).
+- `LICENSE` (Apache-2.0), `LICENSING.md`, `CONTRIBUTING.md`,
+  `CODE_OF_CONDUCT.md`, `SECURITY.md`, issue and PR/MR templates, Dependabot
+  configuration for GitHub Actions, `.gitignore`.
+
+### Changed
+
+- All images pinned to one aligned MMT version set: mmt-dpi v1.11.0
+  `d9775bf2`, mmt-security `a78a4fd4` (`02f01e7`, `cbfae04`).
+- `mmt-image`: security analysis on by default; the smoke test requires an
+  alert (`26794c8`).
+- `rule-generator`: mmt-security's name table regenerated from mmt-dpi 1.11.0
+  (`2a0e614`).
+- GitLab CI builds arm64 via QEMU (`38f2b7d`).
+- Docs reorganised for the public repository; project-internal details removed.
+
+### Fixed
+
+- Retry GitHub source fetches during image builds (`3e2f324`).
+- GitLab CI docker-in-docker on Kubernetes runners: executor configuration,
+  daemon-ready wait (build and publish), bridge MTU (`d74ab0a`, `2a01e42`,
+  `8dcc294`, `6d8e62c`).
+
+[Unreleased]: https://github.com/montimage-projects/secanod/commits/main
