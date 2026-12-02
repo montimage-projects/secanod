@@ -6,7 +6,7 @@
 > Reference architecture: [`secassured/architecture`](https://secureflow.assist.ro/secassured/architecture) — see chapter `111_secAnoD`.
 
 - **Owner / developed by:** MONTIMAGE (MTI), NTNU, TECNALIA (TEC)
-- **Work package / tasks:** WP3 (SecDevTwin & SecDev services); contributes detection to WP4 (SecOpsTwin)
+- **Work package / tasks:** WP4 (SecOpsTwin & SecOps services), task T4.3
 - **Start TRL:** 4
 
 ## 1. Overview
