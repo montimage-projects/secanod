@@ -9,7 +9,8 @@ AI-driven network anomaly and attack detection, delivered as Docker images built
 secAnoD combines deep packet inspection, LTL rule-based detection and LLM-assisted
 rule generation to detect attacks and protocol anomalies in network traffic. Each
 subcomponent ships as a Docker image with one entrypoint command and the
-`/data/input` and `/data/output` volumes; you run the ones you need.
+`/data/input` and `/data/output` volumes (`/data/reports` for `mmt-operator`);
+you run the ones you need.
 
 ## Quick start
 
@@ -44,11 +45,12 @@ is in the step-by-step **[deployment and user guide](docs/guide.md)**.
 | [`mmt-image`](images/mmt-image/README.md) | mmt-probe + mmt-dpi + mmt-security | DPI attribute extraction and LTL rule-based detection over PCAP files or live traffic; CSV reports and security alerts |
 | [`mmt-plugin-generator`](images/mmt-plugin-generator/README.md) | `mmt-plugin` 0.2.0 | Offline tool: generate, build and test mmt-dpi protocol parser plugins (`.so`) from a `plugin.yaml` model |
 | [`rule-generator`](images/rule-generator/README.md) | SecRuleGen 0.2.0 (`secrulegen`) | LLM-driven generation and review of mmt-security rules, plus rule compilation |
+| [`mmt-operator`](images/mmt-operator/README.md) | mmt-operator 1.7.8 (official upstream image) | Web dashboard: stores `mmt-image` reports in MongoDB and shows statistics and security alerts ([compose example](images/mmt-operator/compose.yaml)) |
 
 Images: `ghcr.io/montimage-projects/<image>:latest`, multi-arch (linux/amd64,
-linux/arm64). All three are built on one aligned MMT version set (mmt-dpi
-v1.11.0 `d9775bf2`, mmt-security `a78a4fd4`, mmt-probe `main`), so plugins and
-rules from the two generators load in `mmt-image`'s probe
+linux/arm64). The three MMT images are built on one aligned MMT version set
+(mmt-dpi v1.11.0 `d9775bf2`, mmt-security `a78a4fd4`, mmt-probe `main`), so
+plugins and rules from the two generators load in `mmt-image`'s probe
 ([build arguments](images/mmt-image/README.md#build-arguments)). To build the
 images from source instead of pulling them, see
 [guide §2](docs/guide.md#2-get-the-images).
@@ -56,15 +58,15 @@ images from source instead of pulling them, see
 ## Components
 
 secAnoD has nine components ([docs/overview.md §5](docs/overview.md#5-subcomponents)
-describes each one). The three images above package the delivered ones.
+describes each one). The four images above package the delivered ones.
 
 | # | Component | Codebase | Development status | Version used in secAnoD |
 |---|-----------|----------|--------------------|-------------------------|
 | 1 | mmt-probe | [Montimage/mmt-probe](https://github.com/Montimage/mmt-probe) | Released | `main` branch at build time (v1.6.5, `fbf0c3d` in the current images); `mmt-image` |
-| 2 | mmt-dpi | [Montimage/mmt-dpi](https://github.com/Montimage/mmt-dpi) | Released | v1.11.0 (`d9775bf2`); all three images |
+| 2 | mmt-dpi | [Montimage/mmt-dpi](https://github.com/Montimage/mmt-dpi) | Released | v1.11.0 (`d9775bf2`); `mmt-image`, `mmt-plugin-generator`, `rule-generator` |
 | 3 | mmt-security | [Montimage/mmt-security](https://github.com/Montimage/mmt-security) | Released | v1.2.20 (`a78a4fd4`); `mmt-image`, `rule-generator` |
 | 4 | mmt-plugin-generator | [Montimage/mmt-plugin-generator](https://github.com/Montimage/mmt-plugin-generator) | Released | v0.2.0; `mmt-plugin-generator` |
-| 5 | mmt-operator | [Montimage/mmt-operator](https://github.com/Montimage/mmt-operator) | Released upstream | Not packaged in secAnoD yet |
+| 5 | mmt-operator | [Montimage/mmt-operator](https://github.com/Montimage/mmt-operator) | Released | v1.7.8 (`0453a39`); `mmt-operator` |
 | 6 | LLM Detection Engine | [montimage-projects/secanod-llm-engine](https://github.com/montimage-projects/secanod-llm-engine) (private); rule generator: [montimage-projects/security-rule-generator](https://github.com/montimage-projects/security-rule-generator) | Rule generator released; detection runtime in design | SecRuleGen v0.2.0 (`cd143da4`); `rule-generator` |
 | 7 | Event Store | [montimage-projects/secanod-event-store](https://github.com/montimage-projects/secanod-event-store) (private) | In design | Not delivered yet |
 | 8 | API Gateway | [montimage-projects/secanod-api-gateway](https://github.com/montimage-projects/secanod-api-gateway) (private) | In design | Not delivered yet |
@@ -104,7 +106,8 @@ arguments of each image are in its README under [`images/`](images/README.md).
 │   │   ├── README.md
 │   │   └── tests/
 │   ├── mmt-plugin-generator/ # protocol parser plugin generator (mmt-plugin)
-│   └── rule-generator/       # LLM-driven rule generator (SecRuleGen)
+│   ├── rule-generator/       # LLM-driven rule generator (SecRuleGen)
+│   └── mmt-operator/         # web dashboard (+ compose.yaml: probe -> operator -> MongoDB)
 ├── .github/                  # CI workflow, issue/PR templates, Dependabot
 ├── .gitlab/                  # GitLab issue/MR templates
 ├── .gitlab-ci.yml
