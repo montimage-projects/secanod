@@ -63,10 +63,14 @@ an output directory, then point it at a PCAP:
 docker run --rm \
     -v "$PWD/in:/data/input:ro" \
     -v "$PWD/out:/data/output" \
-    mmt-image -p /data/input/capture.pcap -o /data/output
+    mmt-image -p /data/input/capture.pcap -o /data/output -X security.enable=true
 ```
 
-`mmt-probe` writes its report files (CSV) into `/data/output`.
+`mmt-probe` writes its report files (CSV) into `/data/output`. The bundled
+config has `security.enable = false`, so without `-X security.enable=true` the
+probe extracts flows but runs no rules and raises no alerts. Step-by-step use
+(alerts, live capture, plugins, rules):
+[docs/guide.md](../../docs/guide.md).
 
 ### Options
 
@@ -85,26 +89,20 @@ mmt-image -p <pcap> [options] [-- <extra mmt-probe args>]
   -h, --help / -V, --version
 ```
 
-### Examples
+`-p` always runs mmt-probe in offline mode (`-t`). For live capture use
+`--raw` with mmt-probe's `-i <interface>` (guide step 4).
 
-```bash
-# Offline PCAP -> CSV reports, capturing the run log too
-docker run --rm -v "$PWD/in:/data/input:ro" -v "$PWD/out:/data/output" \
-    mmt-image -p /data/input/capture.pcap -o /data/output -l /data/output/run.log
+### Paths in the image
 
-# Send reports to a Redis channel instead of files
-#   (requires an image built with REDIS_MODULE)
-docker run --rm --network mmtnet -v "$PWD/in:/data/input:ro" \
-    mmt-image -p /data/input/capture.pcap --no-file-output \
-              -X redis-output.enable=true -X redis-output.hostname=redis
+| Path | Content |
+|------|---------|
+| `/opt/mmt/probe/mmt-probe.conf` | default mmt-probe config |
+| `/opt/mmt/plugins/` | mmt-dpi protocol plugins; every `.so` here is loaded |
+| `/opt/mmt/security/rules/` | compiled mmt-security rules; every `.so` here is loaded |
+| `/data/input`, `/data/output` | volumes for captures and reports |
 
-# Full manual control — the wrapper just execs mmt-probe
-docker run --rm -v "$PWD/in:/data/input:ro" -v "$PWD/out:/data/output" \
-    mmt-image --raw -c /opt/mmt/probe/mmt-probe.conf -t /data/input/capture.pcap
-
-# Inspect the bundled mmt-probe directly
-docker run --rm --entrypoint mmt-probe mmt-image -v
-```
+Add a plugin or a rule by mounting the `.so` into its directory or by copying
+it there in a derived image.
 
 ## How it works
 

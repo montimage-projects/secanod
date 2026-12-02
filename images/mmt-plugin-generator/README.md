@@ -65,56 +65,30 @@ change it, change it in all three images, update the hashes, and regenerate
 
 ## Usage
 
-The entrypoint is the `mmt-plugin` CLI. Every argument goes straight to it, so
-the image accepts `init`, `validate`, `generate`, `build`, `test`, `run`,
-`install`, `doctor`, `scaffold` and the other subcommands. The working directory
-is `/data/output`. Mount your projects there. Use `/data/input` for read-only
-inputs such as pcaps or legacy PDL models.
+The entrypoint is the `mmt-plugin` CLI: every argument goes straight to it.
+The wrapper adds an image header to `--help` and one command, `versions`, which
+prints the bundled mmt-plugin, mmt-dpi, gcc, clang and python3 versions. The
+working directory is `/data/output`; mount your plugin projects there. Use
+`/data/input` for read-only inputs such as captures.
 
 ```bash
-mkdir -p work
-
-# Create a plugin project for a protocol on UDP port 4433
-docker run --rm -v "$PWD/work:/data/output" mmt-plugin-generator \
-    init quick --id 960 --parent udp:dport=4433
-
-# Generate the C sources, build work/quick/build/mmtp_quick.so and run its packet test
-docker run --rm -v "$PWD/work:/data/output" mmt-plugin-generator -C quick test
-
-# Draft packet tests and a field skeleton from a capture
-docker run --rm -v "$PWD/work:/data/output" -v "$PWD/pcaps:/data/input:ro" \
-    mmt-plugin-generator -C quick scaffold --from-pcap /data/input/capture.pcap --parent udp:dport=4433
-
-# Check the toolchain, SDK, profile and plugin directories
-docker run --rm mmt-plugin-generator doctor
-
-# Print the bundled versions (mmt-plugin, mmt-dpi, gcc, clang, python3)
 docker run --rm mmt-plugin-generator versions
+docker run --rm -v "$PWD/work:/data/output" mmt-plugin-generator init quick --id 960 --parent udp:dport=4433
+docker run --rm -v "$PWD/work:/data/output" mmt-plugin-generator -C quick test   # -> work/quick/build/mmtp_quick.so
 ```
 
-The container runs as root, like `mmt-image`. To get files on a Linux host owned
-by your own user, add `--user "$(id -u):$(id -g)"`.
-
-`--json` gives machine-readable output with fixed exit codes. See the upstream
-[user guide](https://github.com/Montimage/mmt-plugin-generator/blob/v0.2.0/docs/user-guide.md)
-for the full command reference and the `plugin.yaml` format.
-
-### Using a plugin in mmt-image
-
-Copy the built `build/mmtp_<label>.so` into the directory mmt-dpi scans for
-plugins, `/opt/mmt/plugins`, in `mmt-image`. You can bake it into a derived image
-or mount it:
-
-```bash
-docker run --rm -v "$PWD/in:/data/input:ro" -v "$PWD/out:/data/output" \
-    -v "$PWD/work/quick/build/mmtp_quick.so:/opt/mmt/plugins/mmtp_quick.so:ro" \
-    mmt-image -p /data/input/capture.pcap -o /data/output
-```
+The container runs as root. To get files on a Linux host owned by your own
+user, add `--user "$(id -u):$(id -g)"`.
 
 `doctor` warns that the default `install` prefix (`~/.local/share/mmt/plugins`)
-is not scanned by mmt-dpi. That warning is expected in this image. Inside the
-image, `install --system` installs into `/opt/mmt/plugins`. For mmt-image, copy
-the `.so` as shown above.
+is not scanned by mmt-dpi. That warning is expected in this image. mmt-dpi
+scans `/opt/mmt/plugins`, in this image and in `mmt-image`: to use a plugin in
+`mmt-image`, mount or copy `build/mmtp_<label>.so` there (see
+[docs/guide.md](../../docs/guide.md), step 5).
+
+Commands, `--json` output and the `plugin.yaml` format: upstream
+[user guide](https://github.com/Montimage/mmt-plugin-generator/blob/v0.2.0/docs/user-guide.md)
+and [plugin.yaml reference](https://github.com/Montimage/mmt-plugin-generator/blob/v0.2.0/docs/plugin-yaml.md).
 
 ## Testing
 

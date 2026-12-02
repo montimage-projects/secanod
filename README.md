@@ -38,131 +38,19 @@ service is added.
 
 ---
 
-## Using the services
+## Get started
 
-Every secAnoD service follows the same conventions, so once you know one you
-know them all:
+**[docs/guide.md](docs/guide.md)** is the step-by-step deployment and user
+guide: get the images, detect attacks in a capture, add a protocol plugin, add
+or fix a detection rule, run them together, test, integrate and troubleshoot.
 
-- It ships as a Docker image under `images/<service>/`.
-- It has a **single entrypoint command** with `--help`.
-- It reads inputs from and writes outputs to mounted `/data` volumes and/or
-  Kafka/REST channels (per the [interfaces](docs/overview.md#6-interfaces--apis)).
-- It is built, smoke-tested and published by CI (see [CI](#how-services-are-built-and-published-ci)).
-
-### Getting an image
-
-Images are published on every push to `main` and on every `v*` tag. Pull a
-pre-built image, or build it locally.
-
-**Pull from GitHub Container Registry (GHCR):**
-
-```bash
-docker pull ghcr.io/montimage-projects/mmt-image:latest
-```
-
-**Pull from the GitLab Container Registry** (SECASSURED instance):
-
-```bash
-# <registry-host> is the Container Registry of this GitLab project
-docker pull <registry-host>/secassured/secassured-technical-components/secanod/mmt-image:latest
-```
-
-Available tags: `latest` (default branch), the branch name, a short commit SHA
-(`sha-abc1234`), and — on releases — the version (`1.2.3`).
-
-**Build locally:**
-
-```bash
-git clone https://github.com/montimage-projects/secanod.git
-cd secanod
-docker build -t mmt-image images/mmt-image     # swap in any service under images/
-```
+Every service ships as a Docker image with a single entrypoint command (with
+`--help`) and uses the `/data/input` and `/data/output` volumes. Each image's
+README is its reference (contents, build arguments, tests).
 
 ---
 
-## Quick start — `mmt-image` (offline PCAP analysis)
-
-`mmt-image` is the first available service. It runs `mmt-probe` (embedding
-`mmt-dpi` and `mmt-security`) over a capture and writes detection reports.
-
-Mount an input directory (your captures) and an output directory (for the
-reports), then point it at a `.pcap`:
-
-```bash
-mkdir -p in out
-cp /path/to/capture.pcap in/
-
-docker run --rm \
-    -v "$PWD/in:/data/input:ro" \
-    -v "$PWD/out:/data/output" \
-    ghcr.io/montimage-projects/mmt-image:latest \
-    -p /data/input/capture.pcap \
-    -o /data/output \
-    -l /data/output/run.log
-```
-
-- `-p` — the PCAP to analyze (offline mode).
-- `-o` — directory where `mmt-probe` writes its report files (CSV).
-- `-l` — (optional) also capture `mmt-probe`'s runtime log to a file.
-
-Afterwards `out/` contains the CSV report(s) and, if requested, `run.log`:
-
-```
-out/
-├── 1783665335.625120_0_data.csv       # mmt-probe report
-├── 1783665335.625120_0_data.csv.sem
-└── run.log
-```
-
-Reports can also be streamed to Redis / Kafka / MongoDB / socket channels via
-`-X <section>.<attr>=<value>` overrides. See the full option reference, output
-channels and build options in **[images/mmt-image/README.md](images/mmt-image/README.md)**.
-
----
-
-## Quick start — `mmt-plugin-generator` (protocol parser plugins)
-
-The entrypoint is the `mmt-plugin` CLI. Create a plugin project for a protocol
-on UDP port 4433, then generate, build and test its `.so` against mmt-dpi
-1.11.0:
-
-```bash
-mkdir -p work
-docker run --rm -v "$PWD/work:/data/output" ghcr.io/montimage-projects/mmt-plugin-generator:latest \
-    init quick --id 960 --parent udp:dport=4433
-docker run --rm -v "$PWD/work:/data/output" ghcr.io/montimage-projects/mmt-plugin-generator:latest \
-    -C quick test          # -> work/quick/build/mmtp_quick.so
-```
-
-Copy the `.so` into `/opt/mmt/plugins/` of `mmt-image` to use it in the probe.
-See **[images/mmt-plugin-generator/README.md](images/mmt-plugin-generator/README.md)**.
-
----
-
-## Quick start — `rule-generator` (LLM-driven mmt-security rules)
-
-The entrypoint is the `secrulegen` CLI. The image has no model or API key built
-in. Point it at your own model at run time, for example an on-premises vLLM
-server:
-
-```bash
-docker run --rm ghcr.io/montimage-projects/rule-generator:latest doctor   # exit 2 without a Docker socket (expected)
-
-mkdir -p work
-docker run --rm -v "$PWD/work:/data/output" ghcr.io/montimage-projects/rule-generator:latest \
-    run mmt-rule-generator CVE-2021-44228 --unattended --json \
-    --model openai:<served-model> --base-url http://<vllm-host>:8000/v1 \
-    --work /data/output/run1
-```
-
-Use external LLM APIs only with public data. Without the host Docker socket a
-run ends at most PARTIAL. Mounting the socket gives the container root on the
-host, so do that only on a dedicated test host. See
-**[images/rule-generator/README.md](images/rule-generator/README.md)**.
-
----
-
-## How services are built and published (CI)
+## CI
 
 Both pipelines build every image under `images/*`, run its smoke test on each
 change, and publish to their respective registries on `main` and `v*` tags:
@@ -174,7 +62,9 @@ change, and publish to their respective registries on `main` and `v*` tags:
 
 Both pipelines are matrix-based, so adding a new service is a one-line change.
 Pull requests / merge requests build and smoke-test images but do **not**
-publish them.
+publish them. GHCR tags: `latest` (default branch), the branch name,
+`sha-<short-sha>` and, on `v*` tags, the version. GitLab tags: `latest`, the
+short commit SHA and, on tags, the tag name.
 
 ---
 
@@ -182,8 +72,9 @@ publish them.
 
 ```
 .
-├── README.md                 # this guide
+├── README.md                 # this page
 ├── docs/
+│   ├── guide.md              # deployment and user guide
 │   └── overview.md           # secAnoD component & architecture description
 ├── images/                   # one directory per service image
 │   ├── README.md             # the service pattern + how to add a new one

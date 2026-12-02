@@ -14,7 +14,8 @@ in `/opt/mmt/dpi` and an **mmt-security a78a4fd** checkout with `compile_rule`,
 `mmt_sec_standalone` and `rule_info` built. It also has cyberlab v1.4.0, the six
 skills in `/skills`, python3, xmllint, tshark, valgrind, the Docker CLI and an
 unauthenticated `gh`. The MMT refs are the same as [`mmt-image`](../mmt-image/README.md)'s,
-so a rule compiled here loads in mmt-image's `mmt-probe`.
+so a rule compiled here loads in mmt-image's `mmt-probe` (limits under
+[Results and compiled rules](#results-and-compiled-rules)).
 
 **No model and no API key are built in.** You give the model and its endpoint
 at run time.
@@ -74,76 +75,54 @@ docker run --rm rule-generator doctor      # environment check, exit 2 without a
 docker run --rm rule-generator versions    # bundled secrulegen / mmt-dpi / mmt-security versions
 ```
 
-### Choosing a model
+### Model and data
 
-Give `--model PROVIDER:MODEL` (or `SECRULEGEN_MODEL`) on every run. For a
-self-hosted server, also give `--base-url` (or `SECRULEGEN_BASE_URL`).
+Give `--model PROVIDER:MODEL` (or `SECRULEGEN_MODEL`) on every run and, for a
+self-hosted server, `--base-url` (or `SECRULEGEN_BASE_URL`). A full `run`
+command is in [docs/guide.md](../../docs/guide.md), step 6. Model settings,
+environment variables and exit codes are documented upstream:
+[model configuration](https://github.com/montimage-projects/security-rule-generator/blob/v0.2.0/docs/api.md#model-configuration),
+[environment variables](https://github.com/montimage-projects/security-rule-generator/blob/v0.2.0/docs/api.md#environment-variables),
+[statuses and exit codes](https://github.com/montimage-projects/security-rule-generator/blob/v0.2.0/docs/api.md#result-statuses-and-exit-codes).
 
-**On-premises vLLM (OpenAI-compatible API)**, the recommended setup for
-non-public data:
-
-```bash
-mkdir -p work
-docker run --rm -v "$PWD/work:/data/output" rule-generator \
-    run mmt-rule-generator CVE-2021-44228 --unattended --json \
-    --model openai:<served-model> --base-url http://<vllm-host>:8000/v1 \
-    --context-window 32768 \
-    --work /data/output/run1
-```
-
-**Ollama** (on the Docker host, reached through `host.docker.internal`):
-
-```bash
-docker run --rm --add-host=host.docker.internal:host-gateway \
-    -v "$PWD/work:/data/output" -e OLLAMA_HOST=http://host.docker.internal:11434 \
-    rule-generator \
-    run mmt-rule-generator CVE-2021-44228 --unattended --json \
-    --model ollama:<tag> --num-ctx 32768 --work /data/output/run1
-```
-
-**External APIs (e.g. Anthropic).** The prompt, tool calls and every file the
-agent reads go to the provider. **Use an external API with public data only**,
-such as a public CVE or a public rule, and never with project, partner or
-customer data, captures or rules. Give the key as a read-only mounted file, not
-in the image or on the command line:
-
-```bash
-docker run --rm -v "$PWD/work:/data/output" \
-    -v "$PWD/anthropic.key:/run/secrets/anthropic.key:ro" rule-generator \
-    run mmt-rule-generator CVE-2021-44228 --unattended --json \
-    --model anthropic:<model-id> --api-key-file /run/secrets/anthropic.key \
-    --work /data/output/run1
-```
-
-Other run-time settings, as flags or environment variables:
-
-| Variable | Meaning |
-|----------|---------|
-| `SECRULEGEN_MODEL` | the model, when `--model` is not given |
-| `SECRULEGEN_BASE_URL` | the endpoint (vLLM / OpenAI-compatible or Ollama); `OLLAMA_HOST` also works for Ollama |
-| `SECRULEGEN_API_KEY_FILE` | the provider key file |
-| `SECRULEGEN_CONTEXT_WINDOW` / `SECRULEGEN_NUM_CTX` | context window of an OpenAI-compatible model / of Ollama |
-| `SECRULEGEN_MAX_TOKENS`, `SECRULEGEN_REQUEST_TIMEOUT` | output tokens and time limit of one model call |
-| `SECRULEGEN_WORK` | the run's work dir, when `--work` is not given |
+- **On-premises vLLM or Ollama** is the setup for non-public data. Ollama on
+  the Docker host is reached with
+  `--add-host=host.docker.internal:host-gateway -e OLLAMA_HOST=http://host.docker.internal:11434`.
+- **External APIs (e.g. Anthropic).** The prompt, tool calls and every file the
+  agent reads go to the provider. Use an external API with **public data
+  only**, such as a public CVE or a public rule, never with project, partner
+  or customer data, captures or rules. Give the key as a read-only mounted
+  file, not in the image or on the command line:
+  `-v "$PWD/anthropic.key:/run/secrets/anthropic.key:ro"` and
+  `--api-key-file /run/secrets/anthropic.key`.
 
 `secrulegen preflight --model … [--base-url …]` sends one turn to the model and
 checks that it answers with a tool call. Run it before a long run.
 
-### Results
+### Results and compiled rules
 
-The exit code gives the status: 0 COMPLETE, 1 PARTIAL, 2 BLOCKED, 3 WONT_FIX,
-4 no report, 5 error, 6 waiting for an answer, 64 usage error. With `--json`
-the result is printed as JSON. It includes `report_path`, `rules`, `evidence`
-and `work_dir`. Files in the work dir land on the mounted `/data/output`. The
-agent may write rule files into the checkout inside the image
-(`/home/agent/mmt-security/rules/`); those stay in the container. To keep them,
-run without `--rm` and `docker cp` them out, or mount your own checkout (see
-upstream [docs/api.md](https://github.com/montimage-projects/security-rule-generator/blob/v0.2.0/docs/api.md#container-image)).
+Files in the run's work dir land on the mounted `/data/output`. The agent may
+write rule files into the checkout inside the image
+(`/home/agent/mmt-security/rules/`); those stay in the container. Run without
+`--rm` and `docker cp` them out, or mount your own checkout (upstream
+[docs/api.md, "Container image"](https://github.com/montimage-projects/security-rule-generator/blob/v0.2.0/docs/api.md#container-image)).
 
-To deploy a generated rule in [`mmt-image`](../mmt-image/README.md), compile it
-with `compile_rule` (this image) and copy the resulting `.so` into mmt-image's
-`/opt/mmt/security/rules/`. Both images use the same mmt-security and mmt-dpi
-commits.
+`compile_rule` and `rule_info` are in `/home/agent/mmt-security`. The guide
+(step 6) compiles a rule with them and loads it in `mmt-image`. Two limits:
+
+- `compile_rule` resolves protocol and attribute names with the
+  `src/dpi/mmt_dpi.h` table committed in mmt-security, generated with mmt-dpi
+  1.7.10; the image does not regenerate it for its mmt-dpi 1.11.0 (`rule_info`
+  prints `dpi version 1.7.10`). Compared with the table `mmt-image` builds from
+  1.11.0, every protocol id and the ids of all 7425 shared attributes are the
+  same, so such rules load and alert in `mmt-image` (guide step 7). But 107
+  attributes added in 1.11.0 are missing (e.g. `tcp.mss`, `ssl.tls_ja4`,
+  `quic_ietf.server_name`, `http2.frame_count`) and a rule using one fails with
+  `Attribute <p.a> has not implemented yet`; `quic_ietf.dst_conn_id`,
+  `src_conn_id` and `token` have a different data type; `http.header` exists
+  only in the old table.
+- A rule on a plugin's protocol needs mmt-security rebuilt with the plugin
+  installed (guide step 6). The image does not do that.
 
 ### Docker socket: PARTIAL by default, root on the host when mounted
 

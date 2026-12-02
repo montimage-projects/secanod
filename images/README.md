@@ -65,8 +65,6 @@ installs the prebuilt mmt-dpi package and is not affected.
 
 ## Current services
 
-| Service | Purpose | Docs |
-|---------|---------|------|
-| `mmt-image` | Offline PCAP analysis via the MMT toolchain | [images/mmt-image/README.md](mmt-image/README.md) |
-| `mmt-plugin-generator` | Generate, build and test mmt-dpi protocol parser plugins (`mmt-plugin`) | [images/mmt-plugin-generator/README.md](mmt-plugin-generator/README.md) |
-| `rule-generator` | LLM-driven generation and review of mmt-security rules (SecRuleGen `secrulegen`) | [images/rule-generator/README.md](rule-generator/README.md) |
+The services are listed in the [root README](../README.md#services). Each
+image's README is its reference: contents, build arguments, environment and
+tests. How to use the services together: [docs/guide.md](../docs/guide.md).
