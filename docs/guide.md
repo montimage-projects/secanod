@@ -277,9 +277,7 @@ every pull/merge request and publishes only from `main` and `v*` tags:
 
 Target interfaces: [overview.md §6](overview.md#6-interfaces--apis). Today:
 
-An executable all-modules Compose and pytest harness is documented in
-[`integration/README.md`](../integration/README.md).
-
+- An executable all-modules Compose and pytest harness is documented in [`integration/README.md`](../integration/README.md).
 - `mmt-image` writes CSV reports to files. The socket output module is
   compiled in ([format](https://github.com/montimage/mmt-probe/blob/main/docs/data-format.md#security-report-through-socket)).
 - Kafka output needs an image built with `KAFKA_MODULE` and librdkafka; the
