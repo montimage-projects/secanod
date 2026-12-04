@@ -1,5 +1,5 @@
 COMPOSE ?= docker compose
-SECANOD_SRC ?= /home/montimage/workspace/secassured/int-src
+SECANOD_SRC ?= ../../int-src
 export SECANOD_SRC
 export PYTEST_DISABLE_PLUGIN_AUTOLOAD := 1
 

@@ -6,5 +6,5 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN pip install --no-cache-dir confluent-kafka==2.12.2
 
 WORKDIR /opt/rule-source
-COPY mmt_json_to_stix.py replay.py ./
+COPY mmt_reports.py replay.py ./
 CMD ["python", "replay.py", "--help"]

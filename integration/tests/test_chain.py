@@ -10,9 +10,11 @@ from stix2validator import ValidationOptions, validate_instance
 from conftest import (
     DETECTIONS_TOPIC,
     EVENT_STORE_URL,
+    EVENTS_TOPIC,
     FEEDBACK_TOPIC,
     GATEWAY_URL,
     OUTBOUND_ALERTS_TOPIC,
+    RULE_ALERTS_TOPIC,
     UC,
     XAI_TOPIC,
     kafka_messages,
@@ -30,8 +32,11 @@ def test_stack_is_healthy_and_replay_produces_alerts(client: httpx.Client, repla
     assert gateway.status_code == 200, gateway.text
     assert store.status_code == 200, store.text
     assert gateway.json()["status"] == "up", gateway.json()
-    assert replay["produced"] > 0
-    assert replay["mmtSecurityReports"] == replay["produced"]
+    assert replay["topic"] == RULE_ALERTS_TOPIC
+    assert replay["produced"] == replay["fixtureAlerts"] > 0
+    assert replay["mmtSecurityReports"] == 1
+    assert replay["stockMmtSecurityReports"] == 0
+    assert set(replay["mmtRuleIds"]) == {"230"}
     assert set(replay["ruleIds"]) == {"230"}
 
 
@@ -50,19 +55,27 @@ def test_rule_alerts_produced_equal_accepted_equal_stored(client: httpx.Client, 
     stored_items = client.get(f"{EVENT_STORE_URL}/v1/alerts", params={"uc": UC}).json()["items"]
     stored_ids = [str(item["stixId"]) for item in stored_items]
 
-    assert len(outbound_ids) == replay["produced"], "Gateway accepted count differs from MMT alert count"
-    assert len(stored_ids) == replay["produced"], "Event Store stored count differs from MMT alert count"
+    assert len(outbound_ids) == replay["produced"], "Gateway accepted count differs from fixture alert count"
+    assert len(stored_ids) == replay["produced"], "Event Store stored count differs from fixture alert count"
     assert set(outbound_ids) == produced_ids
     assert set(stored_ids) == produced_ids
 
 
-def test_engine_consumes_alerts_and_publishes_detections(replay: dict) -> None:
+def test_engine_consumes_events_and_publishes_detections(replay: dict) -> None:
     del replay
+    events = kafka_messages(EVENTS_TOPIC, timeout=0.8)
+    assert events, (
+        "no input on secanod.int.events: the documented Engine input is MMT event/session "
+        "reports in envelope form, but current mmt-probe images write report files and no "
+        "component main provides a secanod.int.events producer or contract fixture; this "
+        "contract gap prevents a valid streaming detection check"
+    )
     messages = kafka_messages(DETECTIONS_TOPIC, timeout=8)
     assert messages, (
-        "no O5/O6/O7 envelope on secanod.int.detections: secanod-llm-engine main has only "
-        "offline CLI/local-file publication; streaming Kafka consumption/publication is the "
-        "missing component feature mapped to LE-1.6 and the LE-2 service work"
+        "no O5/O6/O7 envelope on secanod.int.detections although the documented input is "
+        "present: secanod-llm-engine main has only offline CLI/local-file publication; "
+        "streaming Kafka consumption/publication is the missing component feature mapped "
+        "to LE-FR-01 and LE-1.6"
     )
     assert {str(message.get("eventType")) for message in messages} <= {
         "AnomalyClassified",

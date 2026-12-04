@@ -50,7 +50,7 @@ services:
       - "python /opt/component/generate_ocpp_heartbeat_pcap.py /work/input/ocpp-heartbeat.pcap --count 12 && chmod 777 /work"
     volumes:
       - replay-data:/work
-      - ${SECANOD_SRC:-/home/montimage/workspace/secassured/int-src}/secanod-llm-engine/scripts/generate_ocpp_heartbeat_pcap.py:/opt/component/generate_ocpp_heartbeat_pcap.py:ro
+      - ${SECANOD_SRC:-../../int-src}/secanod-llm-engine/scripts/generate_ocpp_heartbeat_pcap.py:/opt/component/generate_ocpp_heartbeat_pcap.py:ro
     networks: [secanod-int]
 
   mmt-stock:
@@ -67,7 +67,7 @@ services:
   mmt-ocpp:
     image: secanod-int-mmt-ocpp:local
     build:
-      context: ${SECANOD_SRC:-/home/montimage/workspace/secassured/int-src}/secanod-llm-engine
+      context: ${SECANOD_SRC:-../../int-src}/secanod-llm-engine
       dockerfile: docker/mmt-ocpp/Dockerfile
     container_name: secanod-int-mmt-ocpp
     command: ["-p", "/work/input/ocpp-heartbeat.pcap", "-o", "/work/ocpp", "-X", "output.format=JSON", "-X", "security.enable=true"]
@@ -78,12 +78,13 @@ services:
         condition: service_completed_successfully
     networks: [secanod-int]
 
-  rule-alerts:
+  rule-alert-fixtures:
     <<: *rule-source-service
-    container_name: secanod-int-rule-alerts
-    command: ["python", "replay.py", "--bootstrap", "broker:9092", "--topic", "secanod.int.rule-alerts", "--hold"]
+    container_name: secanod-int-rule-alert-fixtures
+    command: ["python", "replay.py", "--bootstrap", "broker:9092", "--topic", "secanod.int.rule-alerts", "--fixtures", "/fixtures", "--hold"]
     volumes:
       - replay-data:/work
+      - ${SECANOD_SRC:-../../int-src}/secanod-xai/tests/fixtures/d1/a3:/fixtures:ro
     depends_on:
       broker:
         condition: service_healthy
@@ -96,7 +97,7 @@ services:
   event-store-api:
     image: secanod-int-event-store:local
     build:
-      context: ${SECANOD_SRC:-/home/montimage/workspace/secassured/int-src}/secanod-event-store
+      context: ${SECANOD_SRC:-../../int-src}/secanod-event-store
     container_name: secanod-int-event-store-api
     environment:
       QUESTDB_URL: http://questdb:9000
@@ -138,7 +139,7 @@ services:
   gateway:
     image: secanod-int-api-gateway:local
     build:
-      context: ${SECANOD_SRC:-/home/montimage/workspace/secassured/int-src}/secanod-api-gateway
+      context: ${SECANOD_SRC:-../../int-src}/secanod-api-gateway
     container_name: secanod-int-api-gateway
     environment:
       SECANOD_GW_CONFIG: /app/config/compose.yaml
@@ -148,7 +149,7 @@ services:
       broker:
         condition: service_healthy
       event-store-api:
-        condition: service_started
+        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8000/v1/health\", timeout=1)'"]
       interval: 2s
@@ -160,7 +161,7 @@ services:
   xai:
     image: secanod-int-xai:local
     build:
-      context: ${SECANOD_SRC:-/home/montimage/workspace/secassured/int-src}/secanod-xai
+      context: ${SECANOD_SRC:-../../int-src}/secanod-xai
     container_name: secanod-int-xai
     command: ["serve"]
     environment:
@@ -172,13 +173,13 @@ services:
       broker:
         condition: service_healthy
       event-store-api:
-        condition: service_started
+        condition: service_healthy
     networks: [secanod-int]
 
   llm-engine:
     image: secanod-int-llm-engine:local
     build:
-      context: ${SECANOD_SRC:-/home/montimage/workspace/secassured/int-src}/secanod-llm-engine
+      context: ${SECANOD_SRC:-../../int-src}/secanod-llm-engine
     container_name: secanod-int-llm-engine
     entrypoint: ["/bin/sh", "-c"]
     command:

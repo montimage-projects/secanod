@@ -16,6 +16,7 @@ EVENT_STORE_URL = "http://127.0.0.1:19020"
 KAFKA_BOOTSTRAP = "127.0.0.1:19092"
 UC = "UC5"
 RULE_ALERTS_TOPIC = "secanod.int.rule-alerts"
+EVENTS_TOPIC = "secanod.int.events"
 DETECTIONS_TOPIC = "secanod.int.detections"
 XAI_TOPIC = "secanod.int.xai"
 FEEDBACK_TOPIC = "secanod.int.feedback"
@@ -71,7 +72,7 @@ def kafka_messages(topic: str, timeout: float = 4.0) -> list[dict[str, Any]]:
 
 def rule_alert_manifest() -> dict[str, Any]:
     result = subprocess.run(
-        ["docker", "exec", "secanod-int-rule-alerts", "cat", "/work/rule-alerts-manifest.json"],
+        ["docker", "exec", "secanod-int-rule-alert-fixtures", "cat", "/work/rule-alerts-manifest.json"],
         check=False,
         capture_output=True,
         text=True,
