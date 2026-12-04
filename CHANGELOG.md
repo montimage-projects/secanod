@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - All-modules integration harness under `integration/`: one Compose stack for
   the rule-alert path and pytest chain tests across the four components.
+- `mmt-image`: optional `MMT_PROBE_REPO` build argument and automatic build/runtime
+  dependencies when `KAFKA_MODULE` is included in `MMT_PROBE_MODULES`.
 - `mmt-operator` image: the official mmt-operator v1.7.8 image, pinned by
   digest, configured from environment variables, with a smoke test, CI
   (GitHub Actions and GitLab CI) and a compose example (MongoDB + operator +

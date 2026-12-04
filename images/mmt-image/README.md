@@ -26,8 +26,12 @@ libraries `mmt-probe` links.
 |-----|---------|---------|
 | `MMT_DPI_REF` | `d9775bf2…` (commit, mmt-dpi v1.11.0) | git branch, tag or commit of mmt-dpi |
 | `MMT_SECURITY_REF` | `a78a4fd4…` (commit on mmt-security `main`) | git branch, tag or commit of mmt-security |
+| `MMT_PROBE_REPO` | `https://github.com/montimage/mmt-probe.git` | git repository URL of mmt-probe |
 | `MMT_PROBE_REF` | `main` | git branch, tag or commit of mmt-probe |
 | `MMT_PROBE_MODULES` | `SECURITY_MODULE PCAP_DUMP_MODULE SOCKET_MODULE QOS_MODULE` | mmt-probe modules to compile in |
+
+Adding `KAFKA_MODULE` also builds the mmt-probe-documented librdkafka v1.8.2 and carries its runtime library.
+`uuid-dev` is always present for current mmt-probe security STIX support; Redis/MongoDB/MQTT still require extra dependency build steps, and defaults are unchanged.
 
 The refs default to the **secAnoD aligned MMT version set**, which all service
 images share so that what the generators produce loads in this probe:

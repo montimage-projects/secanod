@@ -38,23 +38,48 @@ ARG DEBIAN_FRONTEND=noninteractive
 # The pinned v1.11.0 links cleanly against probe main.
 ARG MMT_DPI_REF=d9775bf2bfac8f617ff764c8a1db2c6f98e388f6
 ARG MMT_SECURITY_REF=a78a4fd4a33a3c4e218c1c4c11e7e1e23b6c7dff
+ARG MMT_PROBE_REPO=https://github.com/montimage/mmt-probe.git
 ARG MMT_PROBE_REF=main
 
 # mmt-probe output/feature modules to compile in. The default set needs NO
 # third-party source libraries (hiredis / librdkafka / mongo-c / paho), so the
-# build is fast and reliable. To enable REDIS_MODULE / KAFKA_MODULE /
-# MONGODB_MODULE / MQTT_MODULE you must also add their build deps below (see the
-# canonical mmt-probe/script/install-from-source.sh) and list them here.
+# build is fast and reliable. uuid-dev is a core build dependency of current
+# mmt-probe security STIX support. KAFKA_MODULE installs the other build
+# dependencies documented by mmt-probe only when requested; REDIS_MODULE /
+# MONGODB_MODULE / MQTT_MODULE still need their build deps added below (see
+# mmt-probe/script/install-from-source.sh).
 ARG MMT_PROBE_MODULES="SECURITY_MODULE PCAP_DUMP_MODULE SOCKET_MODULE QOS_MODULE"
 
-# Build dependencies for mmt-dpi + mmt-security + mmt-probe core.
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Build dependencies for mmt-dpi + mmt-security + mmt-probe core, plus the
+# optional dependencies of the requested probe modules.
+RUN set -eu; \
+    extra_deps=""; \
+    case " ${MMT_PROBE_MODULES} " in *" KAFKA_MODULE "*) extra_deps="${extra_deps} libsasl2-dev libssl-dev" ;; esac; \
+    apt-get update && apt-get install -y --no-install-recommends \
         git ca-certificates \
         build-essential gcc g++ cpp make \
-        libpcap-dev libxml2-dev libconfuse-dev libnghttp2-dev \
+        libpcap-dev libxml2-dev libconfuse-dev libnghttp2-dev uuid-dev \
+        ${extra_deps} \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
+
+# librdkafka is needed only by KAFKA_MODULE. Follow the version pinned by
+# mmt-probe/script/install-from-source.sh and stage its runtime shared library
+# for the final image. The directory exists even when the module is disabled so
+# the runtime COPY below remains unconditional and the default build is unchanged.
+RUN mkdir -p /opt/mmt-runtime-extras/lib \
+    && if case " ${MMT_PROBE_MODULES} " in *" KAFKA_MODULE "*) true ;; *) false ;; esac; then \
+         git init librdkafka \
+         && git -C librdkafka remote add origin https://github.com/edenhill/librdkafka.git \
+         && git -C librdkafka fetch --depth 1 origin v1.8.2 \
+         && git -C librdkafka checkout --detach FETCH_HEAD \
+         && cd librdkafka \
+         && ./configure --prefix=/usr/local \
+         && make -j "$(nproc)" \
+         && make install \
+         && cp -a /usr/local/lib/librdkafka.so* /opt/mmt-runtime-extras/lib/; \
+       fi
 
 # --- mmt-dpi (must be built first: provides libmmt_core + generated headers) ---
 # git fetch is wrapped in a retry loop: this network has intermittent
@@ -87,7 +112,7 @@ RUN git init mmt-security \
 
 # --- mmt-probe (built last; links mmt-dpi + mmt-security) ---
 RUN git init mmt-probe \
-    && git -C mmt-probe remote add origin https://github.com/montimage/mmt-probe.git \
+    && git -C mmt-probe remote add origin "${MMT_PROBE_REPO}" \
     && ( for i in 1 2 3 4 5; do \
            git -C mmt-probe fetch --depth 1 origin "${MMT_PROBE_REF}" && exit 0; \
            echo "mmt-probe fetch attempt $i failed, retrying in 5s..."; sleep 5; \
@@ -103,6 +128,7 @@ RUN git init mmt-probe \
 FROM ubuntu:24.04 AS runtime
 
 ARG DEBIAN_FRONTEND=noninteractive
+ARG MMT_PROBE_MODULES="SECURITY_MODULE PCAP_DUMP_MODULE SOCKET_MODULE QOS_MODULE"
 
 LABEL org.opencontainers.image.title="mmt-image" \
       org.opencontainers.image.description="Montimage MMT (mmt-dpi + mmt-security + mmt-probe) offline PCAP analysis service" \
@@ -111,18 +137,28 @@ LABEL org.opencontainers.image.title="mmt-image" \
 
 # Runtime shared libraries that mmt-probe links against (the *-dev packages
 # from the builder are not needed here — only the runtime .so packages).
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# libsasl2-2 is added only when librdkafka was built for KAFKA_MODULE.
+RUN set -eu; \
+    extra_deps=""; \
+    case " ${MMT_PROBE_MODULES} " in *" KAFKA_MODULE "*) extra_deps="libsasl2-2" ;; esac; \
+    apt-get update && apt-get install -y --no-install-recommends \
         libpcap0.8t64 libxml2 libconfuse2 \
         ca-certificates tini \
+        ${extra_deps} \
     && rm -rf /var/lib/apt/lists/*
 
 # Bring across the compiled MMT toolchain and its ldconfig registration.
 # The mmt-probe binary lives at /opt/mmt/probe/bin/probe; `make install`
 # normally symlinks it to /usr/bin/mmt-probe, but that symlink sits outside
-# /opt/mmt so we recreate it here.
+# /opt/mmt so we recreate it here. Optional module libraries staged by the
+# builder are empty in the default build.
 COPY --from=builder /opt/mmt /opt/mmt
+COPY --from=builder /opt/mmt-runtime-extras/ /opt/mmt-runtime-extras/
 COPY --from=builder /etc/ld.so.conf.d/mmt-dpi.conf /etc/ld.so.conf.d/mmt-dpi.conf
-RUN ln -sf /opt/mmt/probe/bin/probe /usr/bin/mmt-probe \
+RUN if ls /opt/mmt-runtime-extras/lib/*.so* >/dev/null 2>&1; then \
+        cp -a /opt/mmt-runtime-extras/lib/*.so* /usr/local/lib/; \
+    fi \
+    && ln -sf /opt/mmt/probe/bin/probe /usr/bin/mmt-probe \
     && ldconfig
 
 # Security analysis on by default: mmt-probe's bundled config ships with
