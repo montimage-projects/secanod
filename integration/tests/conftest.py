@@ -1,15 +1,19 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import time
 import uuid
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 from confluent_kafka import Consumer, KafkaError, TopicPartition
+from jsonschema import FormatChecker, validators
+from stix2validator import ValidationOptions, validate_instance
 
 GATEWAY_URL = "http://127.0.0.1:19030"
 EVENT_STORE_URL = "http://127.0.0.1:19020"
@@ -70,16 +74,101 @@ def kafka_messages(topic: str, timeout: float = 4.0) -> list[dict[str, Any]]:
     return messages
 
 
-def rule_alert_manifest() -> dict[str, Any]:
+def container_state(name: str) -> dict[str, Any]:
     result = subprocess.run(
-        ["docker", "exec", "secanod-int-rule-alert-fixtures", "cat", "/work/rule-alerts-manifest.json"],
+        ["docker", "inspect", name, "--format", "{{json .State}}"],
         check=False,
         capture_output=True,
         text=True,
     )
     if result.returncode != 0:
-        raise AssertionError(f"rule-alert replay manifest is not available yet: {result.stderr.strip()}")
+        raise AssertionError(f"container {name} is not inspectable: {result.stderr.strip()}")
     return json.loads(result.stdout)
+
+
+def container_logs(name: str, tail: int = 80) -> str:
+    result = subprocess.run(
+        ["docker", "logs", "--tail", str(tail), name],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    return (result.stdout + result.stderr).strip()
+
+
+def wait_container_success(name: str, timeout: float = 90) -> None:
+    def exited() -> bool:
+        return str(container_state(name).get("Status")) in {"exited", "dead"}
+
+    wait_until(exited, timeout=timeout, interval=1)
+    state = container_state(name)
+    if int(state.get("ExitCode", -1)) != 0:
+        raise AssertionError(
+            f"container {name} exited with {state.get('ExitCode')}: {container_logs(name)}"
+        )
+
+
+def docker_exec_json(container: str, path: str) -> dict[str, Any]:
+    result = subprocess.run(
+        ["docker", "exec", container, "cat", path],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        raise AssertionError(f"{path} is not available in {container}: {result.stderr.strip()}")
+    return json.loads(result.stdout)
+
+
+def bundle_rule_id(bundle: dict[str, Any]) -> str:
+    for obj in bundle.get("objects", []):
+        if not isinstance(obj, dict) or obj.get("type") != "x-attack-type":
+            continue
+        for ref in obj.get("external_references", []):
+            if isinstance(ref, dict) and ref.get("source_name") == "mmt-security":
+                return str(ref.get("external_id"))
+    raise AssertionError(f"STIX bundle {bundle.get('id')} has no mmt-security rule id")
+
+
+def validate_probe_stix(bundle: dict[str, Any]) -> None:
+    result = validate_instance(bundle, ValidationOptions(version="2.1"))
+    assert result.is_valid, f"probe emitted invalid STIX 2.1 bundle {bundle.get('id')}: {result.errors}"
+    priority = (
+        next(obj for obj in bundle["objects"] if obj.get("type") == "x-attack-type")
+        .get("extensions", {})
+        .get("x-attack-type-ext", {})
+        .get("priority")
+    )
+    assert priority in {"critical", "high", "medium", "low"}
+
+
+def engine_schema(name: str) -> dict[str, Any]:
+    configured = Path(os.environ.get("SECANOD_SRC", "../../int-src"))
+    if not configured.is_absolute():
+        configured = (Path(__file__).parents[1] / configured).resolve()
+    path = configured / "secanod-llm-engine" / "schemas" / name
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def validate_documented_input_event(message: dict[str, Any]) -> None:
+    schema = engine_schema("envelope.schema.json")
+    validator_class = validators.validator_for(schema)
+    validator_class(schema, format_checker=FormatChecker()).validate(message)
+    payload = message.get("payload", {})
+    assert set(payload) == {"report"}, "Engine input payload must carry only the raw MMT report"
+    report = payload["report"]
+    assert isinstance(report, list) and len(report) >= 4
+    report_type = int(report[0])
+    if report_type == 100:
+        assert len(report) >= 26, "session report id 100 must expose the documented indices"
+        assert isinstance(report[19], str) and isinstance(report[20], str)
+        assert isinstance(float(report[8]), float) and isinstance(float(report[9]), float)
+        assert isinstance(float(report[24]), float) and isinstance(float(report[25]), float)
+    elif report_type == 1000:
+        assert len(report) >= 6, "event report id 1000 must expose the documented indices"
+        assert isinstance(report[4], str) and isinstance(report[5], str)
+    else:
+        raise AssertionError(f"synthetic input used unsupported MMT report id {report_type}")
 
 
 @pytest.fixture(scope="session")
@@ -89,12 +178,39 @@ def client() -> httpx.Client:
 
 
 @pytest.fixture(scope="session")
-def replay() -> dict[str, Any]:
-    def ready() -> bool:
+def probe_alerts() -> list[dict[str, Any]]:
+    wait_container_success("secanod-int-mmt-stix", timeout=120)
+
+    def published() -> bool:
+        return bool(kafka_messages(RULE_ALERTS_TOPIC, timeout=0.8))
+
+    wait_until(published, timeout=30)
+    bundles = kafka_messages(RULE_ALERTS_TOPIC)
+    assert bundles, "mmt-probe exited successfully but published no STIX alert"
+    for bundle in bundles:
+        assert bundle.get("type") == "bundle" and str(bundle.get("id", "")).startswith("bundle--")
+        validate_probe_stix(bundle)
+    return bundles
+
+
+@pytest.fixture(scope="session")
+def synthetic_input() -> dict[str, Any]:
+    def manifest_ready() -> bool:
         try:
-            return int(rule_alert_manifest().get("produced", 0)) > 0
+            return int(docker_exec_json("secanod-int-synthetic-events", "/work/synthetic-events-manifest.json").get("produced", 0)) > 0
         except (AssertionError, json.JSONDecodeError):
             return False
 
-    wait_until(ready, timeout=90, interval=1)
-    return rule_alert_manifest()
+    wait_until(manifest_ready, timeout=90, interval=1)
+    manifest = docker_exec_json("secanod-int-synthetic-events", "/work/synthetic-events-manifest.json")
+    expected = int(manifest["produced"])
+
+    def published() -> bool:
+        return len(kafka_messages(EVENTS_TOPIC, timeout=0.8)) >= expected
+
+    wait_until(published, timeout=30)
+    events = kafka_messages(EVENTS_TOPIC)
+    assert len(events) == expected
+    for event in events:
+        validate_documented_input_event(event)
+    return {"manifest": manifest, "events": events}

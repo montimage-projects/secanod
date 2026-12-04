@@ -17,6 +17,7 @@ from conftest import (
     RULE_ALERTS_TOPIC,
     UC,
     XAI_TOPIC,
+    bundle_rule_id,
     kafka_messages,
     wait_until,
 )
@@ -26,22 +27,26 @@ def _alert_id(bundle: dict) -> str:
     return str(bundle["id"])
 
 
-def test_stack_is_healthy_and_replay_produces_alerts(client: httpx.Client, replay: dict) -> None:
+def test_stack_is_healthy_and_probe_publishes_stix_alerts(
+    client: httpx.Client, probe_alerts: list[dict], synthetic_input: dict
+) -> None:
     gateway = client.get(f"{GATEWAY_URL}/v1/health")
     store = client.get(f"{EVENT_STORE_URL}/v1/health")
     assert gateway.status_code == 200, gateway.text
     assert store.status_code == 200, store.text
     assert gateway.json()["status"] == "up", gateway.json()
-    assert replay["topic"] == RULE_ALERTS_TOPIC
-    assert replay["produced"] == replay["fixtureAlerts"] > 0
-    assert replay["mmtSecurityReports"] == 1
-    assert replay["stockMmtSecurityReports"] == 0
-    assert set(replay["mmtRuleIds"]) == {"230"}
-    assert set(replay["ruleIds"]) == {"230"}
+    assert probe_alerts, "the STIX/Kafka mmt-probe produced no alert"
+    assert {bundle_rule_id(bundle) for bundle in probe_alerts} == {"230"}
+    assert synthetic_input["manifest"]["topic"] == EVENTS_TOPIC
+    assert len(synthetic_input["events"]) == synthetic_input["manifest"]["produced"] > 0
+    assert set(synthetic_input["manifest"]["reportTypes"]) == {100, 1000}
+    assert synthetic_input["manifest"]["stockMmtSecurityReports"] == 0
 
 
-def test_rule_alerts_produced_equal_accepted_equal_stored(client: httpx.Client, replay: dict) -> None:
-    produced_ids = set(replay["alertIds"])
+def test_rule_alerts_produced_equal_accepted_equal_stored(
+    client: httpx.Client, probe_alerts: list[dict]
+) -> None:
+    produced_ids = {_alert_id(item) for item in probe_alerts}
 
     def relayed_and_stored() -> bool:
         outbound = {_alert_id(item) for item in kafka_messages(OUTBOUND_ALERTS_TOPIC, timeout=0.8)}
@@ -55,27 +60,21 @@ def test_rule_alerts_produced_equal_accepted_equal_stored(client: httpx.Client, 
     stored_items = client.get(f"{EVENT_STORE_URL}/v1/alerts", params={"uc": UC}).json()["items"]
     stored_ids = [str(item["stixId"]) for item in stored_items]
 
-    assert len(outbound_ids) == replay["produced"], "Gateway accepted count differs from fixture alert count"
-    assert len(stored_ids) == replay["produced"], "Event Store stored count differs from fixture alert count"
+    assert len(outbound_ids) == len(produced_ids), "Gateway accepted count differs from probe alert count"
+    assert len(stored_ids) == len(produced_ids), "Event Store stored count differs from probe alert count"
     assert set(outbound_ids) == produced_ids
     assert set(stored_ids) == produced_ids
 
 
-def test_engine_consumes_events_and_publishes_detections(replay: dict) -> None:
-    del replay
+def test_engine_consumes_events_and_publishes_detections(synthetic_input: dict) -> None:
     events = kafka_messages(EVENTS_TOPIC, timeout=0.8)
-    assert events, (
-        "no input on secanod.int.events: the documented Engine input is MMT event/session "
-        "reports in envelope form, but current mmt-probe images write report files and no "
-        "component main provides a secanod.int.events producer or contract fixture; this "
-        "contract gap prevents a valid streaming detection check"
-    )
+    assert len(events) == len(synthetic_input["events"])
     messages = kafka_messages(DETECTIONS_TOPIC, timeout=8)
     assert messages, (
-        "no O5/O6/O7 envelope on secanod.int.detections although the documented input is "
-        "present: secanod-llm-engine main has only offline CLI/local-file publication; "
-        "streaming Kafka consumption/publication is the missing component feature mapped "
-        "to LE-FR-01 and LE-1.6"
+        "documented envelope-form input is present on secanod.int.events, but no O5/O6/O7 "
+        "envelope appeared on secanod.int.detections: secanod-llm-engine main has only "
+        "offline CLI/local-file publication; streaming Kafka consumption/publication is "
+        "the missing component feature mapped to LE-FR-01 and LE-1.6"
     )
     assert {str(message.get("eventType")) for message in messages} <= {
         "AnomalyClassified",
@@ -85,8 +84,8 @@ def test_engine_consumes_events_and_publishes_detections(replay: dict) -> None:
     assert all("detectionId" in message.get("payload", {}) for message in messages)
 
 
-def test_xai_produces_one_report_per_rule_alert(replay: dict) -> None:
-    expected = set(replay["alertIds"])
+def test_xai_produces_one_report_per_rule_alert(probe_alerts: list[dict]) -> None:
+    expected = {_alert_id(item) for item in probe_alerts}
 
     def reports_available() -> bool:
         reports = kafka_messages(XAI_TOPIC, timeout=0.8)
@@ -102,8 +101,7 @@ def test_xai_produces_one_report_per_rule_alert(replay: dict) -> None:
     assert all(len(item.get("payload", {}).get("elements", {})) >= 3 for item in reports)
 
 
-def test_xai_report_is_reachable_from_the_alert_through_gateway(replay: dict) -> None:
-    del replay
+def test_xai_report_is_reachable_from_the_alert_through_gateway() -> None:
     reports = kafka_messages(XAI_TOPIC, timeout=5)
     assert reports, "no XAI report available on secanod.int.xai"
     report_id = str(reports[0]["payload"]["reportId"])
@@ -115,8 +113,7 @@ def test_xai_report_is_reachable_from_the_alert_through_gateway(replay: dict) ->
     )
 
 
-def test_gateway_serves_only_stix21_valid_bundles(client: httpx.Client, replay: dict) -> None:
-    del replay
+def test_gateway_serves_only_stix21_valid_bundles(client: httpx.Client) -> None:
     response = client.get(f"{GATEWAY_URL}/v1/alerts")
     assert response.status_code == 200, (
         "Gateway GET /v1/alerts cannot pass real Event Store records through its documented "
@@ -139,8 +136,10 @@ def test_gateway_serves_only_stix21_valid_bundles(client: httpx.Client, replay: 
     assert not invalid, "; ".join(invalid)
 
 
-def test_gateway_feedback_is_stored_per_rule_and_received_by_engine(client: httpx.Client, replay: dict) -> None:
-    alert_id = replay["alertIds"][0]
+def test_gateway_feedback_is_stored_per_rule_and_received_by_engine(
+    client: httpx.Client, probe_alerts: list[dict]
+) -> None:
+    alert_id = _alert_id(probe_alerts[0])
     fp_id = f"fp-int-{uuid.uuid4()}"
     fn_id = f"fn-int-{uuid.uuid4()}"
     now = datetime.now(UTC)
@@ -162,7 +161,7 @@ def test_gateway_feedback_is_stored_per_rule_and_received_by_engine(client: http
             },
         }
 
-    rule_id = str(replay["ruleIds"][0])
+    rule_id = bundle_rule_id(probe_alerts[0])
     false_positive = envelope(
         fp_id,
         {

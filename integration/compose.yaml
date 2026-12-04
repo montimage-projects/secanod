@@ -1,9 +1,9 @@
 name: secanod-int
 
-x-rule-source-service: &rule-source-service
-  image: secanod-int-rule-source:local
+x-python-service: &python-service
+  image: secanod-int-synthetic-events:local
   build:
-    context: ./rule-source
+    context: ./synthetic-events
 
 services:
   broker:
@@ -42,7 +42,7 @@ services:
     networks: [secanod-int]
 
   capture-generator:
-    <<: *rule-source-service
+    <<: *python-service
     container_name: secanod-int-capture-generator
     command:
       - /bin/sh
@@ -64,33 +64,71 @@ services:
         condition: service_completed_successfully
     networks: [secanod-int]
 
-  mmt-ocpp:
+  mmt-artifacts:
     image: secanod-int-mmt-ocpp:local
     build:
       context: ${SECANOD_SRC:-../../int-src}/secanod-llm-engine
       dockerfile: docker/mmt-ocpp/Dockerfile
-    container_name: secanod-int-mmt-ocpp
-    command: ["-p", "/work/input/ocpp-heartbeat.pcap", "-o", "/work/ocpp", "-X", "output.format=JSON", "-X", "security.enable=true"]
+    container_name: secanod-int-mmt-artifacts
+    user: root
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - "cp -a /opt/mmt/plugins/. /artifact-plugins/ && cp -a /opt/mmt/security/rules/. /artifact-rules/"
+    volumes:
+      - mmt-plugin-artifacts:/artifact-plugins
+      - mmt-rule-artifacts:/artifact-rules
+    networks: [secanod-int]
+
+  mmt-stix:
+    image: secanod-int-mmt-stix:local
+    build:
+      context: ../images/mmt-image
+      args:
+        MMT_PROBE_REPO: https://github.com/montimage-projects/mmt-probe.git
+        MMT_PROBE_REF: a22eced0292064e838d2ca9adcdffc29c449a3d0
+        MMT_PROBE_MODULES: "SECURITY_MODULE PCAP_DUMP_MODULE SOCKET_MODULE QOS_MODULE KAFKA_MODULE STIX_FORMAT"
+        MMT_DPI_REF: a84a6050963c0933d948f07576dc11c6626b5b1d
+        MMT_SECURITY_REF: a78a4fd4a33a3c4e218c1c4c11e7e1e23b6c7dff
+    container_name: secanod-int-mmt-stix
+    command:
+      - "-p"
+      - "/work/input/ocpp-heartbeat.pcap"
+      - "--no-file-output"
+      - "-X"
+      - "kafka-output.enable=true"
+      - "-X"
+      - "kafka-output.hostname=broker"
+      - "-X"
+      - "kafka-output.port=9092"
+      - "-X"
+      - "kafka-output.topic=secanod.int.rule-alerts"
+      - "-X"
+      - "security.output-channel=kafka"
+      - "-X"
+      - "enable-report-version-info=false"
     volumes:
       - replay-data:/work
+      - mmt-plugin-artifacts:/opt/mmt/plugins
+      - mmt-rule-artifacts:/opt/mmt/security/rules
     depends_on:
+      broker:
+        condition: service_healthy
       capture-generator:
+        condition: service_completed_successfully
+      mmt-artifacts:
         condition: service_completed_successfully
     networks: [secanod-int]
 
-  rule-alert-fixtures:
-    <<: *rule-source-service
-    container_name: secanod-int-rule-alert-fixtures
-    command: ["python", "replay.py", "--bootstrap", "broker:9092", "--topic", "secanod.int.rule-alerts", "--fixtures", "/fixtures", "--hold"]
+  synthetic-events:
+    <<: *python-service
+    container_name: secanod-int-synthetic-events
+    command: ["python", "produce.py", "--bootstrap", "broker:9092", "--topic", "secanod.int.events", "--hold"]
     volumes:
       - replay-data:/work
-      - ${SECANOD_SRC:-../../int-src}/secanod-xai/tests/fixtures/d1/a3:/fixtures:ro
     depends_on:
       broker:
         condition: service_healthy
       mmt-stock:
-        condition: service_completed_successfully
-      mmt-ocpp:
         condition: service_completed_successfully
     networks: [secanod-int]
 
@@ -197,3 +235,5 @@ volumes:
   kafka-data:
   questdb-data:
   replay-data:
+  mmt-plugin-artifacts:
+  mmt-rule-artifacts:

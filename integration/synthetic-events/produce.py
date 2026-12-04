@@ -1,10 +1,12 @@
-"""Publish committed STIX fixtures and record independent MMT replay evidence."""
+"""Publish deterministic synthetic MMT event/session reports for the Engine input."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import random
 import time
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -13,82 +15,124 @@ from confluent_kafka import Producer
 
 from mmt_reports import rule_ids, security_reports
 
-
-def wait_for_security_reports(directory: Path, timeout_seconds: float) -> list[list[Any]]:
-    deadline = time.monotonic() + timeout_seconds
-    while time.monotonic() < deadline:
-        rows = security_reports(directory)
-        if rows:
-            return rows
-        time.sleep(0.5)
-    raise TimeoutError(f"no mmt-security reports appeared in {directory}")
-
-
-def fixture_bundles(directory: Path) -> list[dict[str, Any]]:
-    """Load committed STIX fixtures without changing their content model."""
-
-    bundles: list[dict[str, Any]] = []
-    for path in sorted(directory.glob("*.json")):
-        value = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(value, dict) or value.get("type") != "bundle" or not isinstance(value.get("id"), str):
-            raise ValueError(f"{path} is not a STIX bundle fixture")
-        bundles.append(value)
-    if not bundles:
-        raise ValueError(f"no STIX fixture bundles in {directory}")
-    return bundles
+# Contract citations in secanod-llm-engine at the component commit used by this harness:
+# - integration-plan.md:9 names `secanod.int.events` as MMT event/session reports in JSON envelopes;
+#   integration-plan.md:15 defines the envelope fields used below.
+# - src/secanod_llm_engine/ingest/mmt.py:3-6 accepts mmt-probe `output.format = JSON`
+#   session reports (id 100) and event reports (id 1000), enveloped as `payload.report`.
+# - docs/mmt-report-inventory.md:11-12 and ingest/mmt.py:106-143 document both report
+#   kinds as `network_flow` inputs; models.py:10-17 defines that signal type.
+# The contract does not assign a more specific input eventType; the generic envelope
+# schema requires only a non-empty string, so `MmtReport` is used factually here.
+SOURCE = "secanod.integration.synthetic-events"
+BASE_EPOCH = 1_700_000_000.0
 
 
-def fixture_rule_id(bundle: dict[str, Any]) -> str:
-    for obj in bundle.get("objects", []):
-        if not isinstance(obj, dict) or obj.get("type") != "x-attack-type":
-            continue
-        for ref in obj.get("external_references", []):
-            if isinstance(ref, dict) and ref.get("source_name") == "mmt-security" and ref.get("external_id") is not None:
-                return str(ref["external_id"])
-    raise ValueError(f"fixture {bundle['id']} has no mmt-security rule id")
+def session_report(index: int, rng: random.Random) -> list[Any]:
+    """Return a synthetic report-id-100 array with the fields the Engine documents."""
+
+    timestamp = BASE_EPOCH + index * 2.0
+    packets = rng.randint(30, 90)
+    octets = packets * rng.randint(45, 90)
+    client_port = 40_000 + index
+    server_port = 8080
+    row: list[Any] = [
+        100,
+        3,
+        SOURCE,
+        timestamp,
+        1,
+        0,
+        "99.178.354.0",
+        "99.178.354.0",
+        packets,
+        octets,
+        packets // 2,
+        octets // 2,
+        packets - packets // 2,
+        octets - octets // 2,
+        0,
+        0,
+        0,
+        1,
+        timestamp,
+        "198.18.0.10",
+        "192.0.2.20",
+        "02:00:00:00:00:10",
+        "02:00:00:00:00:20",
+        1,
+        server_port,
+        client_port,
+    ]
+    row.extend([0] * (41 - len(row)))
+    return row
 
 
-def publish(bundles: list[dict[str, Any]], bootstrap: str, topic: str) -> None:
+def event_report(index: int) -> list[Any]:
+    """Return a synthetic report-id-1000 `ip-event` array in the documented shape."""
+
+    timestamp = BASE_EPOCH + index * 2.0 + 0.5
+    entity = "198.18.0.10"
+    return [1000, 3, SOURCE, timestamp, "ip-event", entity, 0, entity, "99.178.354.0"]
+
+
+def envelope(report: list[Any]) -> dict[str, Any]:
+    canonical = json.dumps(report, separators=(",", ":"), sort_keys=False)
+    timestamp = datetime.fromtimestamp(float(report[3]), UTC).isoformat(timespec="milliseconds")
+    return {
+        "eventId": str(uuid.uuid5(uuid.NAMESPACE_URL, f"secanod.int.events:{canonical}")),
+        "eventType": "MmtReport",
+        "eventSource": SOURCE,
+        "timestamp": timestamp.replace("+00:00", "Z"),
+        "specVersion": "1.0",
+        "payload": {"report": report},
+    }
+
+
+def publish(messages: list[dict[str, Any]], bootstrap: str, topic: str) -> None:
     producer = Producer({"bootstrap.servers": bootstrap, "enable.idempotence": True})
     errors: list[str] = []
-    for bundle in bundles:
-        raw = json.dumps(bundle, separators=(",", ":"), ensure_ascii=False).encode()
+    for message in messages:
+        raw = json.dumps(message, separators=(",", ":"), ensure_ascii=False).encode()
 
         def delivery(error, _message):
             if error is not None:
                 errors.append(str(error))
 
-        producer.produce(topic, key=bundle["id"].encode(), value=raw, on_delivery=delivery)
+        producer.produce(topic, key=message["eventId"].encode(), value=raw, on_delivery=delivery)
     producer.flush(15)
     if errors:
         raise RuntimeError("Kafka delivery failed: " + "; ".join(errors))
 
 
+def synthetic_messages() -> list[dict[str, Any]]:
+    rng = random.Random(230)
+    reports: list[list[Any]] = []
+    for index in range(3):
+        reports.append(event_report(index))
+        reports.append(session_report(index, rng))
+    return [envelope(report) for report in reports]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--reports", default="/work/ocpp")
     parser.add_argument("--stock-reports", default="/work/stock")
-    parser.add_argument("--fixtures", default="/fixtures")
-    parser.add_argument("--manifest", default="/work/rule-alerts-manifest.json")
+    parser.add_argument("--manifest", default="/work/synthetic-events-manifest.json")
     parser.add_argument("--bootstrap", default="broker:9092")
-    parser.add_argument("--topic", default="secanod.int.rule-alerts")
-    parser.add_argument("--timeout", type=float, default=60)
+    parser.add_argument("--topic", default="secanod.int.events")
     parser.add_argument("--hold", action="store_true", help="keep the container alive after publishing")
     args = parser.parse_args()
 
-    rows = wait_for_security_reports(Path(args.reports), args.timeout)
+    messages = synthetic_messages()
+    publish(messages, args.bootstrap, args.topic)
     stock_rows = security_reports(args.stock_reports)
-    bundles = fixture_bundles(Path(args.fixtures))
-    publish(bundles, args.bootstrap, args.topic)
     manifest = {
         "created": datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
         "topic": args.topic,
-        "produced": len(bundles),
-        "fixtureAlerts": len(bundles),
-        "alertIds": [bundle["id"] for bundle in bundles],
-        "ruleIds": [fixture_rule_id(bundle) for bundle in bundles],
-        "mmtSecurityReports": len(rows),
-        "mmtRuleIds": rule_ids(rows),
+        "produced": len(messages),
+        "eventIds": [message["eventId"] for message in messages],
+        "reportTypes": [int(message["payload"]["report"][0]) for message in messages],
+        "signalTypes": ["network_flow"],
         "stockMmtSecurityReports": len(stock_rows),
         "stockMmtRuleIds": rule_ids(stock_rows),
     }

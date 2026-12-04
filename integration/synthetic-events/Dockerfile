@@ -5,6 +5,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 RUN pip install --no-cache-dir confluent-kafka==2.12.2
 
-WORKDIR /opt/rule-source
-COPY mmt_reports.py replay.py ./
-CMD ["python", "replay.py", "--help"]
+WORKDIR /opt/synthetic-events
+COPY mmt_reports.py produce.py ./
+CMD ["python", "produce.py", "--help"]
