@@ -19,6 +19,7 @@ from conftest import (
     XAI_TOPIC,
     bundle_rule_id,
     kafka_messages,
+    validate_documented_output_event,
     wait_until,
 )
 
@@ -51,14 +52,14 @@ def test_rule_alerts_produced_equal_accepted_equal_stored(
     def relayed_and_stored() -> bool:
         outbound = {_alert_id(item) for item in kafka_messages(OUTBOUND_ALERTS_TOPIC, timeout=0.8)}
         stored = client.get(f"{EVENT_STORE_URL}/v1/alerts", params={"uc": UC}).json().get("items", [])
-        stored_ids = {str(item["stixId"]) for item in stored}
+        stored_ids = {str(item["bundle"]["id"]) for item in stored}
         return produced_ids <= outbound and produced_ids <= stored_ids
 
     wait_until(relayed_and_stored, timeout=30)
     outbound_messages = kafka_messages(OUTBOUND_ALERTS_TOPIC)
     outbound_ids = [_alert_id(item) for item in outbound_messages]
     stored_items = client.get(f"{EVENT_STORE_URL}/v1/alerts", params={"uc": UC}).json()["items"]
-    stored_ids = [str(item["stixId"]) for item in stored_items]
+    stored_ids = [str(item["bundle"]["id"]) for item in stored_items]
 
     assert len(outbound_ids) == len(produced_ids), "Gateway accepted count differs from probe alert count"
     assert len(stored_ids) == len(produced_ids), "Event Store stored count differs from probe alert count"
@@ -76,12 +77,8 @@ def test_engine_consumes_events_and_publishes_detections(synthetic_input: dict) 
         "offline CLI/local-file publication; streaming Kafka consumption/publication is "
         "the missing component feature mapped to LE-FR-01 and LE-1.6"
     )
-    assert {str(message.get("eventType")) for message in messages} <= {
-        "AnomalyClassified",
-        "AptCampaignDetected",
-        "IncidentPredicted",
-    }
-    assert all("detectionId" in message.get("payload", {}) for message in messages)
+    for message in messages:
+        validate_documented_output_event(message)
 
 
 def test_xai_produces_one_report_per_rule_alert(probe_alerts: list[dict]) -> None:
@@ -128,11 +125,11 @@ def test_gateway_serves_only_stix21_valid_bundles(client: httpx.Client) -> None:
         bundle = item["bundle"]
         result = validate_instance(bundle, ValidationOptions(version="2.1"))
         if not result.is_valid:
-            invalid.append(f"{item['stixId']}: {result.errors}")
+            invalid.append(f"{item.get('stix_id') or bundle.get('id')}: {result.errors}")
         attack = next(obj for obj in bundle["objects"] if obj.get("type") == "x-attack-type")
         priority = attack.get("extensions", {}).get("x-attack-type-ext", {}).get("priority")
         if priority not in {"critical", "high", "medium", "low"}:
-            invalid.append(f"{item['stixId']}: invalid priority {priority!r}")
+            invalid.append(f"{item.get('stix_id') or bundle.get('id')}: invalid priority {priority!r}")
     assert not invalid, "; ".join(invalid)
 
 
@@ -188,7 +185,7 @@ def test_gateway_feedback_is_stored_per_rule_and_received_by_engine(
             gateway_client.post(f"{GATEWAY_URL}/v1/feedback", json=item)
             for item in (false_positive, false_negative)
         ]
-    assert all(response.status_code == 200 for response in responses), (
+    assert all(200 <= response.status_code < 300 for response in responses), (
         "Gateway rejected or does not implement POST /v1/feedback for FP/FN feedback: HTTP "
         f"{[response.status_code for response in responses]}; the missing component feature is GW-2.4"
     )

@@ -155,7 +155,7 @@ def validate_documented_input_event(message: dict[str, Any]) -> None:
     validator_class = validators.validator_for(schema)
     validator_class(schema, format_checker=FormatChecker()).validate(message)
     payload = message.get("payload", {})
-    assert set(payload) == {"report"}, "Engine input payload must carry only the raw MMT report"
+    assert set(payload) == {"report"}, "the seeded Engine input carries only the raw MMT report"
     report = payload["report"]
     assert isinstance(report, list) and len(report) >= 4
     report_type = int(report[0])
@@ -169,6 +169,19 @@ def validate_documented_input_event(message: dict[str, Any]) -> None:
         assert isinstance(report[4], str) and isinstance(report[5], str)
     else:
         raise AssertionError(f"synthetic input used unsupported MMT report id {report_type}")
+
+
+def validate_documented_output_event(message: dict[str, Any]) -> None:
+    schemas = {
+        "AnomalyClassified": "o5-anomaly-classified.schema.json",
+        "AptCampaignDetected": "o6-apt-campaign-detected.schema.json",
+        "IncidentPredicted": "o7-incident-predicted.schema.json",
+    }
+    event_type = message.get("eventType")
+    assert event_type in schemas, f"unsupported Engine detection eventType {event_type!r}"
+    schema = engine_schema(schemas[event_type])
+    validator_class = validators.validator_for(schema)
+    validator_class(schema, format_checker=FormatChecker()).validate(message)
 
 
 @pytest.fixture(scope="session")
