@@ -25,7 +25,7 @@ def wait_for_security_reports(directory: Path, timeout_seconds: float) -> list[l
 
 
 def fixture_bundles(directory: Path) -> list[dict[str, Any]]:
-    """Load committed STIX contract fixtures without changing their content model."""
+    """Load committed STIX fixtures without changing their content model."""
 
     bundles: list[dict[str, Any]] = []
     for path in sorted(directory.glob("*.json")):
