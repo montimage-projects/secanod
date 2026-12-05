@@ -1,10 +1,10 @@
 # All-modules integration test
 
-This harness runs the rule-alert contract path with the four secAnoD component `main` branches in one Compose project, `secanod-int`, then checks the chain with pytest.
+This harness runs the rule-alert and detection contract paths with the four secAnoD component `main` branches in one Compose project, `secanod-int`, then checks the chain with pytest.
 
 ## Prerequisites
 
-- Docker with the Compose plugin, `uv`, and loopback ports 19020, 19030 and 19092 free.
+- Docker with the Compose plugin, `uv`, `python3`, and loopback ports 19020, 19030 and 19092 free.
 - Read access to the four component repositories. Build contexts default to `SECANOD_SRC=../../int-src` (a sibling of this repository checkout); override it when the checkouts live elsewhere. The harness never writes to those repositories.
 
 ## Commands
@@ -25,23 +25,26 @@ Rule alerts are produced directly by `mmt-probe`: the harness builds `images/mmt
 
 `integration/synthetic-events/` publishes deterministic, seeded synthetic MMT session/event reports to `secanod.int.events`. Each message is the Engine's documented envelope with the raw report in `payload.report`; the tests validate every message against the Engine envelope schema and documented report shape.
 
+The Engine runs its image's documented default `consume` command. It reads `secanod.int.events` in the fixed `secanod-llm-engine` consumer group (the component uses `auto.offset.reset=earliest` when that group has no committed offset) and writes O5 envelopes to `secanod.int.detections`; because `--live-llm` is absent, reasoning uses the component's deterministic mock client rather than an external LLM.
+
+The Gateway runs with its documented environment overrides: feedback is enabled and the operator credential is configured only as a SHA-256 digest derived by the Makefile at run time. Pytest authenticates with the matching value (default: the clearly fake `integration-test-only-not-a-secret`, overridable through `SECANOD_INT_TEST_API_KEY`) and also checks that anonymous feedback writes are rejected.
+
 ## Tests and feature dependencies
 
 | Test | Proves / dependency when it fails |
 |---|---|
 | `test_stack_is_healthy_and_probe_publishes_stix_alerts` | services healthy; fork probe emits valid rule-230 STIX; stock control emits none; synthetic input exists |
 | `test_rule_alerts_produced_equal_accepted_equal_stored` | probe alert ids/counts pass through Gateway and Event Store unchanged |
-| `test_engine_consumes_events_and_publishes_detections` | documented Engine streaming input/output; currently LE-FR-01 / LE-1.6 |
+| `test_engine_consumes_events_and_publishes_detections` | documented Engine streaming input/output; this input exercises the O5 path |
 | `test_xai_produces_one_report_per_rule_alert` | one schema-shaped O3 report per probe alert |
-| `test_xai_report_is_reachable_from_the_alert_through_gateway` | `GET /v1/xai/{reportId}`; api-gateway GW-2.2 (#20) |
-| `test_gateway_serves_only_stix21_valid_bundles` | Gateway alert read model and STIX validation; response-field mismatch is api-gateway bug #22 |
-| `test_gateway_feedback_is_stored_per_rule_and_received_by_engine` | FP/FN feedback path; api-gateway GW-2.4 (#10), summary GW-2.5 (#11), Engine LE-2.8 |
-| `test_external_llm_path_is_disabled_unless_anonymised` | deployment keeps external LLM use disabled; full anonymisation is XA-2.7 |
+| `test_xai_report_is_reachable_from_the_alert_through_gateway` | `GET /v1/xai/{reportId}` (Gateway GW-2.2) |
+| `test_gateway_serves_only_stix21_valid_bundles` | Gateway alert read model and STIX validation |
+| `test_gateway_feedback_is_stored_per_rule_and_received_by_engine` | authenticated FP/FN feedback API, per-rule summary, Event Store storage and Kafka publication; anonymous writes return 401 |
+| `test_external_llm_path_is_disabled_unless_anonymised` | deployment keeps external LLM use disabled and XAI in template mode |
 
 ## Known gaps
 
-- Engine streaming consume/publish is absent on current `main`; the compose service is an explicit idle placeholder so the image is built without inventing behaviour. Synthetic input is present, so the remaining failure is the missing component feature.
-- Gateway `/v1/xai/{reportId}` and feedback are unmerged MVP work: GW-2.2 (#20), GW-2.4 (#10), GW-2.5 (#11); Engine feedback consumption is LE-2.8.
-- Gateway and Event Store disagree on alert-record response fields: Gateway models `alert_time/stix_id/rule_id`, while the Event Store API returns `timestamp/stixId/ruleId` (api-gateway bug #22). The harness does not bridge it.
-- XAI publishes its report, then logs a non-fatal flush-type error as a dropped message. This is a current XAI Kafka publisher bug, not a test expectation.
-- No component currently defines a completed anonymisation interface for external LLM use; full XAI anonymisation is XA-2.7. The deployment keeps the external path disabled rather than treating that feature as present.
+- No component-contract gap currently blocks this harness.
+- The Engine streaming path publishes O5 classifications; O6/O7 schemas exist but their producers remain documented later-scope work.
+- Operator-feedback consumption for training/rule generation remains later-scope Engine work. This harness verifies storage and bus publication, not downstream model updates.
+- External LLM operation is outside this deployment. XAI runs in template mode and the Engine uses its documented mock reasoning client.

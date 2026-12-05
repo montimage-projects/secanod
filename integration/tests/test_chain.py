@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -22,6 +23,11 @@ from conftest import (
     validate_documented_output_event,
     wait_until,
 )
+
+# Deliberately non-secret default test credential; the deployment stores only its digest.
+# Make-derived runs may replace it through the environment so the key exists only at run time.
+TEST_ONLY_API_KEY = os.environ.get("SECANOD_INT_TEST_API_KEY", "integration-test-only-not-a-secret")
+AUTH_HEADERS = {"X-API-Key": TEST_ONLY_API_KEY}
 
 
 def _alert_id(bundle: dict) -> str:
@@ -68,14 +74,16 @@ def test_rule_alerts_produced_equal_accepted_equal_stored(
 
 
 def test_engine_consumes_events_and_publishes_detections(synthetic_input: dict) -> None:
+    # Current contract: `consume` reads envelope-form MMT reports from secanod.int.events
+    # and publishes schema-valid AnomalyClassified envelopes on secanod.int.detections
+    # (secanod-llm-engine README.md:67-88); its consumer starts at earliest
+    # (src/secanod_llm_engine/streaming.py:56-64).
     events = kafka_messages(EVENTS_TOPIC, timeout=0.8)
     assert len(events) == len(synthetic_input["events"])
     messages = kafka_messages(DETECTIONS_TOPIC, timeout=8)
     assert messages, (
-        "documented envelope-form input is present on secanod.int.events, but no O5/O6/O7 "
-        "envelope appeared on secanod.int.detections: secanod-llm-engine main has only "
-        "offline CLI/local-file publication; streaming Kafka consumption/publication is "
-        "the missing component feature mapped to LE-FR-01 and LE-1.6"
+        "documented envelope-form input is present on secanod.int.events, but no "
+        "schema-documented detection envelope appeared on secanod.int.detections"
     )
     for message in messages:
         validate_documented_output_event(message)
@@ -136,69 +144,70 @@ def test_gateway_serves_only_stix21_valid_bundles(client: httpx.Client) -> None:
 def test_gateway_feedback_is_stored_per_rule_and_received_by_engine(
     client: httpx.Client, probe_alerts: list[dict]
 ) -> None:
+    # Gateway accepts the direct AlertFeedback body (not the bus envelope), fills in
+    # uc/feedbackId, wraps it, stores it and publishes it (api-gateway README.md:56-82;
+    # docs/openapi-v1.yaml:266-342). X-API-Key operator authentication and the
+    # anonymous-write 401 are documented at api-gateway README.md:101-105.
     alert_id = _alert_id(probe_alerts[0])
     fp_id = f"fp-int-{uuid.uuid4()}"
     fn_id = f"fn-int-{uuid.uuid4()}"
     now = datetime.now(UTC)
     now_text = now.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
-    def envelope(feedback_id: str, payload: dict) -> dict:
-        return {
-            "eventId": str(uuid.uuid4()),
-            "eventType": "AlertFeedbackSubmitted",
-            "eventSource": "secanod.integration-test",
-            "timestamp": now_text,
-            "specVersion": "1.0",
-            "payload": {
-                "feedbackId": feedback_id,
-                "uc": UC,
-                "operator": "integration-test",
-                "dataClass": "public",
-                **payload,
-            },
-        }
-
     rule_id = bundle_rule_id(probe_alerts[0])
-    false_positive = envelope(
-        fp_id,
-        {
-            "type": "false_positive",
-            "alertId": alert_id,
-            "reason": "integration-test synthetic false positive",
+    false_positive = {
+        "feedbackId": fp_id,
+        "type": "false_positive",
+        "alertId": alert_id,
+        "reason": "integration-test synthetic false positive",
+        "operator": "integration-test",
+        "dataClass": "public",
+    }
+    false_negative = {
+        "feedbackId": fn_id,
+        "type": "false_negative",
+        "window": {
+            "start": (now - timedelta(minutes=1)).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+            "end": now_text,
         },
+        "entity": {"ip": "198.18.0.1"},
+        "expected": {"ruleId": rule_id},
+        "evidenceRef": "integration-test synthetic false negative",
+        "operator": "integration-test",
+        "dataClass": "public",
+    }
+
+    anonymous = client.post(f"{GATEWAY_URL}/v1/feedback", json=false_positive)
+    assert anonymous.status_code == 401, (
+        "Gateway must reject an anonymous write before the read-only/feedback handling; "
+        f"got HTTP {anonymous.status_code}"
     )
-    false_negative = envelope(
-        fn_id,
-        {
-            "type": "false_negative",
-            "window": {
-                "start": (now - timedelta(minutes=1)).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
-                "end": now_text,
-            },
-            "entity": {"ip": "198.18.0.1"},
-            "expected": {"ruleId": rule_id},
-            "evidenceRef": "integration-test synthetic false negative",
-        },
-    )
-    with httpx.Client(timeout=5) as gateway_client:
-        responses = [
-            gateway_client.post(f"{GATEWAY_URL}/v1/feedback", json=item)
-            for item in (false_positive, false_negative)
-        ]
+    responses = [
+        client.post(f"{GATEWAY_URL}/v1/feedback", json=item, headers=AUTH_HEADERS)
+        for item in (false_positive, false_negative)
+    ]
     assert all(200 <= response.status_code < 300 for response in responses), (
-        "Gateway rejected or does not implement POST /v1/feedback for FP/FN feedback: HTTP "
-        f"{[response.status_code for response in responses]}; the missing component feature is GW-2.4"
+        "Gateway rejected authenticated operator FP/FN feedback: HTTP "
+        f"{[response.status_code for response in responses]}"
     )
 
     stored = client.get(f"{EVENT_STORE_URL}/v1/rules/{rule_id}/feedback", params={"uc": UC})
     assert stored.status_code == 200
     stored_ids = {item["feedbackId"] for item in stored.json()["items"]}
     assert {fp_id, fn_id} <= stored_ids
+
+    gateway_summary = client.get(
+        f"{GATEWAY_URL}/v1/rules/{rule_id}/feedback", params={"uc": UC}, headers=AUTH_HEADERS
+    )
+    assert gateway_summary.status_code == 200, gateway_summary.text
+    gateway_ids = {item["feedbackId"] for item in gateway_summary.json()["items"]}
+    assert {fp_id, fn_id} <= gateway_ids
+
     forwarded = kafka_messages(FEEDBACK_TOPIC, timeout=5)
     forwarded_ids = {item.get("payload", {}).get("feedbackId") for item in forwarded}
     assert {fp_id, fn_id} <= forwarded_ids, (
         "feedback was stored but no AlertFeedbackSubmitted envelope reached secanod.int.feedback "
-        "for the Engine; missing feature maps to GW-2.4 / LE-2.8"
+        "for the Engine"
     )
 
 

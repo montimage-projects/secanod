@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Integration harness runs the Engine's documented Kafka `consume` service and
+  uses API-key-authenticated Gateway feedback requests, matching the current
+  component contracts.
 - All images pinned to one aligned MMT version set: mmt-dpi v1.11.0
   `d9775bf2`, mmt-security `a78a4fd4` (`02f01e7`, `cbfae04`).
 - `mmt-image`: security analysis on by default; the smoke test requires an
