@@ -43,8 +43,7 @@ ARG MMT_PROBE_REF=main
 
 # mmt-probe output/feature modules to compile in. The default set needs NO
 # third-party source libraries (hiredis / librdkafka / mongo-c / paho), so the
-# build is fast and reliable. uuid-dev is a core build dependency of current
-# mmt-probe security STIX support. KAFKA_MODULE installs the other build
+# build is fast and reliable. STIX_FORMAT and KAFKA_MODULE install the build
 # dependencies documented by mmt-probe only when requested; REDIS_MODULE /
 # MONGODB_MODULE / MQTT_MODULE still need their build deps added below (see
 # mmt-probe/script/install-from-source.sh).
@@ -55,10 +54,11 @@ ARG MMT_PROBE_MODULES="SECURITY_MODULE PCAP_DUMP_MODULE SOCKET_MODULE QOS_MODULE
 RUN set -eu; \
     extra_deps=""; \
     case " ${MMT_PROBE_MODULES} " in *" KAFKA_MODULE "*) extra_deps="${extra_deps} libsasl2-dev libssl-dev" ;; esac; \
+    case " ${MMT_PROBE_MODULES} " in *" STIX_FORMAT "*) extra_deps="${extra_deps} uuid-dev" ;; esac; \
     apt-get update && apt-get install -y --no-install-recommends \
         git ca-certificates \
         build-essential gcc g++ cpp make \
-        libpcap-dev libxml2-dev libconfuse-dev libnghttp2-dev uuid-dev \
+        libpcap-dev libxml2-dev libconfuse-dev libnghttp2-dev \
         ${extra_deps} \
     && rm -rf /var/lib/apt/lists/*
 
@@ -67,7 +67,8 @@ WORKDIR /src
 # librdkafka is needed only by KAFKA_MODULE. Follow the version pinned by
 # mmt-probe/script/install-from-source.sh and stage its runtime shared library
 # for the final image. The directory exists even when the module is disabled so
-# the runtime COPY below remains unconditional and the default build is unchanged.
+# the runtime COPY below remains unconditional; an empty directory copy adds no
+# file to the default image.
 RUN mkdir -p /opt/mmt-runtime-extras/lib \
     && if case " ${MMT_PROBE_MODULES} " in *" KAFKA_MODULE "*) true ;; *) false ;; esac; then \
          git init librdkafka \
@@ -150,15 +151,13 @@ RUN set -eu; \
 # Bring across the compiled MMT toolchain and its ldconfig registration.
 # The mmt-probe binary lives at /opt/mmt/probe/bin/probe; `make install`
 # normally symlinks it to /usr/bin/mmt-probe, but that symlink sits outside
-# /opt/mmt so we recreate it here. Optional module libraries staged by the
-# builder are empty in the default build.
+# /opt/mmt so we recreate it here. Optional module libraries are copied into
+# the existing /usr/local/lib directory; in the default build that source is
+# empty, so no runtime file or extra directory is added.
 COPY --from=builder /opt/mmt /opt/mmt
-COPY --from=builder /opt/mmt-runtime-extras/ /opt/mmt-runtime-extras/
+COPY --from=builder /opt/mmt-runtime-extras/lib/ /usr/local/lib/
 COPY --from=builder /etc/ld.so.conf.d/mmt-dpi.conf /etc/ld.so.conf.d/mmt-dpi.conf
-RUN if ls /opt/mmt-runtime-extras/lib/*.so* >/dev/null 2>&1; then \
-        cp -a /opt/mmt-runtime-extras/lib/*.so* /usr/local/lib/; \
-    fi \
-    && ln -sf /opt/mmt/probe/bin/probe /usr/bin/mmt-probe \
+RUN ln -sf /opt/mmt/probe/bin/probe /usr/bin/mmt-probe \
     && ldconfig
 
 # Security analysis on by default: mmt-probe's bundled config ships with

@@ -142,12 +142,16 @@ def validate_probe_stix(bundle: dict[str, Any]) -> None:
     assert priority in {"critical", "high", "medium", "low"}
 
 
-def engine_schema(name: str) -> dict[str, Any]:
+def component_schema(component: str, name: str) -> dict[str, Any]:
     configured = Path(os.environ.get("SECANOD_SRC", "../../int-src"))
     if not configured.is_absolute():
         configured = (Path(__file__).parents[1] / configured).resolve()
-    path = configured / "secanod-llm-engine" / "schemas" / name
+    path = configured / component / "schemas" / name
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def engine_schema(name: str) -> dict[str, Any]:
+    return component_schema("secanod-llm-engine", name)
 
 
 def validate_documented_input_event(message: dict[str, Any]) -> None:
@@ -180,6 +184,12 @@ def validate_documented_output_event(message: dict[str, Any]) -> None:
     event_type = message.get("eventType")
     assert event_type in schemas, f"unsupported Engine detection eventType {event_type!r}"
     schema = engine_schema(schemas[event_type])
+    validator_class = validators.validator_for(schema)
+    validator_class(schema, format_checker=FormatChecker()).validate(message)
+
+
+def validate_documented_xai_report(message: dict[str, Any]) -> None:
+    schema = component_schema("secanod-xai", "xai-report-o3.schema.json")
     validator_class = validators.validator_for(schema)
     validator_class(schema, format_checker=FormatChecker()).validate(message)
 

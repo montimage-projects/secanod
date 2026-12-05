@@ -36,7 +36,7 @@ The Gateway runs with its documented environment overrides: feedback is enabled 
 | `test_stack_is_healthy_and_probe_publishes_stix_alerts` | services healthy; fork probe emits valid rule-230 STIX; stock control emits none; synthetic input exists |
 | `test_rule_alerts_produced_equal_accepted_equal_stored` | probe alert ids/counts pass through Gateway and Event Store unchanged |
 | `test_engine_consumes_events_and_publishes_detections` | documented Engine streaming input/output; this input exercises the O5 path |
-| `test_xai_produces_one_report_per_rule_alert` | one schema-shaped O3 report per probe alert |
+| `test_xai_produces_one_report_per_rule_alert` | one schema-valid O3 report per probe alert; documented detection reports may share the topic |
 | `test_xai_report_is_reachable_from_the_alert_through_gateway` | `GET /v1/xai/{reportId}` (Gateway GW-2.2) |
 | `test_gateway_serves_only_stix21_valid_bundles` | Gateway alert read model and STIX validation |
 | `test_gateway_feedback_is_stored_per_rule_and_received_by_engine` | authenticated FP/FN feedback API, per-rule summary, Event Store storage and Kafka publication; anonymous writes return 401 |

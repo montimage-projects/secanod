@@ -21,6 +21,7 @@ from conftest import (
     bundle_rule_id,
     kafka_messages,
     validate_documented_output_event,
+    validate_documented_xai_report,
     wait_until,
 )
 
@@ -99,32 +100,51 @@ def test_xai_produces_one_report_per_rule_alert(probe_alerts: list[dict]) -> Non
 
     wait_until(reports_available, timeout=30)
     reports = kafka_messages(XAI_TOPIC)
-    refs = [str(item.get("payload", {}).get("alertRef")) for item in reports]
-    assert len(refs) == len(expected), "XAI report count differs from rule-alert count"
+    for report in reports:
+        validate_documented_xai_report(report)
+    rule_alert_reports = [
+        item for item in reports if str(item.get("payload", {}).get("alertRef")) in expected
+    ]
+    refs = [str(item["payload"]["alertRef"]) for item in rule_alert_reports]
+    assert len(refs) == len(expected), "XAI rule-alert report count differs from rule-alert count"
     assert set(refs) == expected
-    assert all(item.get("eventType") == "XaiReportGenerated" for item in reports)
-    assert all(len(item.get("payload", {}).get("elements", {})) >= 3 for item in reports)
+    assert all(item.get("eventType") == "XaiReportGenerated" for item in rule_alert_reports)
+    assert all(len(item.get("payload", {}).get("elements", {})) >= 3 for item in rule_alert_reports)
 
 
-def test_xai_report_is_reachable_from_the_alert_through_gateway() -> None:
+def test_xai_report_is_reachable_from_the_alert_through_gateway(
+    client: httpx.Client, probe_alerts: list[dict]
+) -> None:
+    alert_id = _alert_id(probe_alerts[0])
     reports = kafka_messages(XAI_TOPIC, timeout=5)
-    assert reports, "no XAI report available on secanod.int.xai"
-    report_id = str(reports[0]["payload"]["reportId"])
-    with httpx.Client(timeout=5) as client:
-        response = client.get(f"{GATEWAY_URL}/v1/xai/{report_id}")
+    matching = [
+        item for item in reports if str(item.get("payload", {}).get("alertRef")) == alert_id
+    ]
+    assert matching, f"no XAI report for rule alert {alert_id} on secanod.int.xai"
+    report_id = str(matching[0]["payload"]["reportId"])
+
+    def linked_from_alert() -> bool:
+        alert = client.get(f"{GATEWAY_URL}/v1/alerts/{alert_id}")
+        if alert.status_code != 200:
+            return False
+        return alert.json().get("xai_report_ref") == report_id
+
+    wait_until(linked_from_alert, timeout=10)
+    alert = client.get(f"{GATEWAY_URL}/v1/alerts/{alert_id}").json()
+    assert alert["xai_report_url"] == f"/v1/xai/{report_id}"
+    response = client.get(f"{GATEWAY_URL}{alert['xai_report_url']}")
     assert response.status_code == 200, (
-        "Gateway cannot serve the XAI report: GET /v1/xai/{reportId} returned "
-        f"{response.status_code}; the missing component feature is GW-2.2"
+        "Gateway cannot serve the linked XAI report: GET /v1/xai/{reportId} returned "
+        f"{response.status_code}"
     )
+    assert response.json()["payload"]["reportId"] == report_id
 
 
 def test_gateway_serves_only_stix21_valid_bundles(client: httpx.Client) -> None:
     response = client.get(f"{GATEWAY_URL}/v1/alerts")
     assert response.status_code == 200, (
         "Gateway GET /v1/alerts cannot pass real Event Store records through its documented "
-        f"response model (HTTP {response.status_code}): the Gateway expects snake_case "
-        "alert_time/stix_id/rule_id while the Event Store API returns camelCase "
-        "timestamp/stixId/ruleId; the cross-component response-body contract is not aligned"
+        f"response model (HTTP {response.status_code})"
     )
     body = response.json()
     assert body["items"], "Gateway returned no alert bundles"
