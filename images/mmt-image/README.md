@@ -31,7 +31,7 @@ libraries `mmt-probe` links.
 | `MMT_PROBE_MODULES` | `SECURITY_MODULE PCAP_DUMP_MODULE SOCKET_MODULE QOS_MODULE` | mmt-probe modules to compile in |
 
 Adding `KAFKA_MODULE` also builds the mmt-probe-documented librdkafka v1.8.2 and carries its runtime library.
-Adding `STIX_FORMAT` also installs the mmt-probe-documented `uuid-dev` build dependency; Redis/MongoDB/MQTT still require extra dependency build steps, and defaults are unchanged.
+`uuid-dev` is always present because current upstream mmt-probe security builds compile `stix_format.c` even when `STIX_FORMAT` is off; Redis/MongoDB/MQTT still require extra dependency build steps, and runtime defaults are unchanged.
 
 The refs default to the **secAnoD aligned MMT version set**, which all service
 images share so that what the generators produce loads in this probe:

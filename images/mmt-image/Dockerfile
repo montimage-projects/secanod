@@ -43,8 +43,10 @@ ARG MMT_PROBE_REF=main
 
 # mmt-probe output/feature modules to compile in. The default set needs NO
 # third-party source libraries (hiredis / librdkafka / mongo-c / paho), so the
-# build is fast and reliable. STIX_FORMAT and KAFKA_MODULE install the build
-# dependencies documented by mmt-probe only when requested; REDIS_MODULE /
+# build is fast and reliable. uuid-dev is required by current upstream
+# mmt-probe security builds even without STIX_FORMAT. KAFKA_MODULE installs
+# the other build dependencies documented by mmt-probe only when requested;
+# REDIS_MODULE /
 # MONGODB_MODULE / MQTT_MODULE still need their build deps added below (see
 # mmt-probe/script/install-from-source.sh).
 ARG MMT_PROBE_MODULES="SECURITY_MODULE PCAP_DUMP_MODULE SOCKET_MODULE QOS_MODULE"
@@ -54,11 +56,10 @@ ARG MMT_PROBE_MODULES="SECURITY_MODULE PCAP_DUMP_MODULE SOCKET_MODULE QOS_MODULE
 RUN set -eu; \
     extra_deps=""; \
     case " ${MMT_PROBE_MODULES} " in *" KAFKA_MODULE "*) extra_deps="${extra_deps} libsasl2-dev libssl-dev" ;; esac; \
-    case " ${MMT_PROBE_MODULES} " in *" STIX_FORMAT "*) extra_deps="${extra_deps} uuid-dev" ;; esac; \
     apt-get update && apt-get install -y --no-install-recommends \
         git ca-certificates \
         build-essential gcc g++ cpp make \
-        libpcap-dev libxml2-dev libconfuse-dev libnghttp2-dev \
+        libpcap-dev libxml2-dev libconfuse-dev libnghttp2-dev uuid-dev \
         ${extra_deps} \
     && rm -rf /var/lib/apt/lists/*
 
