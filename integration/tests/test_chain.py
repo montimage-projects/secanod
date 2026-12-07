@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import csv
+import importlib.util
 import json
 import os
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import httpx
 import pytest
@@ -36,6 +39,15 @@ AUTH_HEADERS = {"X-API-Key": TEST_ONLY_API_KEY}
 
 def _alert_id(bundle: dict) -> str:
     return str(bundle["id"])
+
+
+def _probe_events_producer():
+    path = Path(__file__).parents[1] / "probe-events" / "produce.py"
+    spec = importlib.util.spec_from_file_location("probe_events_produce", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def test_stack_is_healthy_and_probe_publishes_stix_alerts(
@@ -110,6 +122,27 @@ def test_engine_consumes_real_probe_envelopes_and_publishes_detections(engine_in
     assert all(message.get("specVersion") == "1.0" for message in events)
     for message in events:
         validate_documented_input_event(message)
+        row = next(csv.reader([message["payload"]["report"]], strict=True))
+        expected_timestamp = datetime.fromtimestamp(float(row[3]), UTC).isoformat(
+            timespec="microseconds"
+        ).replace("+00:00", "Z")
+        assert message["timestamp"] == expected_timestamp
+        assert row[1].strip() and row[1].strip() in str(message["eventSource"])
+
+    producer = _probe_events_producer()
+    sample_report = str(events[0]["payload"]["report"])
+    repeated_entries = [
+        ("repeated_0_data.csv", 1, sample_report),
+        ("repeated_0_data.csv", 2, sample_report),
+    ]
+    first_messages, first_dropped = producer.messages_from_reports(repeated_entries)
+    second_messages, second_dropped = producer.messages_from_reports(repeated_entries)
+    assert first_dropped == second_dropped == 0
+    first_ids = [str(message["eventId"]) for message in first_messages]
+    assert len(set(first_ids)) == 2, "identical report text at distinct positions still needs unique eventIds"
+    assert first_ids == [str(message["eventId"]) for message in second_messages]
+    assert producer.report_fields('1000,3,"source",1700000000.0,"ip-event","198.18.0.1"') is None
+
     native_output = docker_exec_text(
         "secanod-int-probe-events", ["sh", "-c", "cat /work/probe/*_data.csv"]
     )

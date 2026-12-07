@@ -20,7 +20,7 @@ from confluent_kafka import Producer
 # envelope timestamp comes from report index 3.
 EVENT_TYPE = "MmtReport"
 SPEC_VERSION = "1.0"
-SUPPORTED_REPORT_IDS = {"100", "1000"}
+MINIMUM_REPORT_FIELDS = {"100": 26, "1000": 6}
 
 
 def report_fields(line: str) -> list[str] | None:
@@ -28,11 +28,16 @@ def report_fields(line: str) -> list[str] | None:
         fields = next(csv.reader([line], strict=True))
     except csv.Error:
         return None
-    if len(fields) < 4 or fields[0] not in SUPPORTED_REPORT_IDS:
+    minimum_fields = MINIMUM_REPORT_FIELDS.get(fields[0]) if fields else None
+    if len(fields) > 4 and fields[0] == "1000" and fields[4] == "ip-event":
+        minimum_fields = 9
+    if len(fields) < 4 or minimum_fields is None or len(fields) < minimum_fields:
         return None
     try:
-        Decimal(fields[3])
+        timestamp = Decimal(fields[3])
     except (InvalidOperation, ValueError):
+        return None
+    if not timestamp.is_finite():
         return None
     return fields
 
@@ -53,10 +58,11 @@ def utc_timestamp(epoch_text: str) -> str:
     )
 
 
-def envelope(line: str, fields: list[str]) -> dict[str, Any]:
+def envelope(line: str, fields: list[str], source_file: str, line_number: int) -> dict[str, Any]:
     probe_id = fields[1].strip()
+    report_reference = json.dumps([source_file, line_number, line], separators=(",", ":"))
     return {
-        "eventId": str(uuid.uuid5(uuid.NAMESPACE_URL, f"mmt-probe-report:{line}")),
+        "eventId": str(uuid.uuid5(uuid.NAMESPACE_URL, f"mmt-probe-report:{report_reference}")),
         "eventType": EVENT_TYPE,
         "eventSource": f"mmt-probe-{probe_id}" if probe_id else "mmt-probe",
         "timestamp": utc_timestamp(fields[3]),
@@ -65,27 +71,27 @@ def envelope(line: str, fields: list[str]) -> dict[str, Any]:
     }
 
 
-def native_report_lines(directory: str | Path) -> list[str]:
-    lines: list[str] = []
+def native_report_lines(directory: str | Path) -> list[tuple[str, int, str]]:
+    lines: list[tuple[str, int, str]] = []
     root = Path(directory)
     for path in sorted(root.glob("*_data.csv")):
         if not path.is_file():
             continue
-        for line in path.read_text(encoding="utf-8").splitlines():
+        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
             if line.strip():
-                lines.append(line)
+                lines.append((path.name, line_number, line))
     return lines
 
 
-def messages_from_reports(lines: list[str]) -> tuple[list[dict[str, Any]], int]:
+def messages_from_reports(lines: list[tuple[str, int, str]]) -> tuple[list[dict[str, Any]], int]:
     messages: list[dict[str, Any]] = []
     dropped = 0
-    for line in lines:
+    for source_file, line_number, line in lines:
         fields = report_fields(line)
         if fields is None:
             dropped += 1
             continue
-        messages.append(envelope(line, fields))
+        messages.append(envelope(line, fields, source_file, line_number))
     return messages, dropped
 
 
@@ -100,9 +106,11 @@ def publish(messages: list[dict[str, Any]], bootstrap: str, topic: str) -> None:
                 errors.append(str(error))
 
         producer.produce(topic, key=message["eventId"].encode(), value=raw, on_delivery=delivery)
-    producer.flush(15)
+    remaining = producer.flush(15)
     if errors:
         raise RuntimeError("Kafka delivery failed: " + "; ".join(errors))
+    if remaining:
+        raise RuntimeError(f"{remaining} Kafka messages were not delivered within 15s")
 
 
 def stock_security_reports(directory: str | Path) -> list[list[Any]]:

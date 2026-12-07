@@ -182,6 +182,8 @@ def validate_documented_input_event(message: dict[str, Any]) -> None:
     elif report_type == 1000:
         assert len(report) >= 6, "event report id 1000 must expose the documented indices"
         assert isinstance(report[4], str) and isinstance(report[5], str)
+        if report[4] == "ip-event":
+            assert len(report) >= 9, "ip-event reports must expose the documented attributes"
     else:
         raise AssertionError(f"Engine input used unsupported MMT report id {report_type}")
 
