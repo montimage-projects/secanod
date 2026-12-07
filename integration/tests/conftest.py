@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import json
 import os
 import subprocess
@@ -108,16 +109,20 @@ def wait_container_success(name: str, timeout: float = 90) -> None:
         )
 
 
-def docker_exec_json(container: str, path: str) -> dict[str, Any]:
+def docker_exec_text(container: str, command: list[str]) -> str:
     result = subprocess.run(
-        ["docker", "exec", container, "cat", path],
+        ["docker", "exec", container, *command],
         check=False,
         capture_output=True,
         text=True,
     )
     if result.returncode != 0:
-        raise AssertionError(f"{path} is not available in {container}: {result.stderr.strip()}")
-    return json.loads(result.stdout)
+        raise AssertionError(f"command is not available in {container}: {result.stderr.strip()}")
+    return result.stdout
+
+
+def docker_exec_json(container: str, path: str) -> dict[str, Any]:
+    return json.loads(docker_exec_text(container, ["cat", path]))
 
 
 def bundle_rule_id(bundle: dict[str, Any]) -> str:
@@ -159,8 +164,14 @@ def validate_documented_input_event(message: dict[str, Any]) -> None:
     validator_class = validators.validator_for(schema)
     validator_class(schema, format_checker=FormatChecker()).validate(message)
     payload = message.get("payload", {})
-    assert set(payload) == {"report"}, "the seeded Engine input carries only the raw MMT report"
+    assert set(payload) == {"report"}, "the Engine input carries only the raw MMT report"
     report = payload["report"]
+    if isinstance(report, str):
+        assert "\r" not in report and "\n" not in report, "a CSV payload.report is one complete line"
+        try:
+            report = next(csv.reader([report], strict=True))
+        except csv.Error as exc:
+            raise AssertionError(f"CSV payload.report is malformed: {exc}") from exc
     assert isinstance(report, list) and len(report) >= 4
     report_type = int(report[0])
     if report_type == 100:
@@ -172,7 +183,7 @@ def validate_documented_input_event(message: dict[str, Any]) -> None:
         assert len(report) >= 6, "event report id 1000 must expose the documented indices"
         assert isinstance(report[4], str) and isinstance(report[5], str)
     else:
-        raise AssertionError(f"synthetic input used unsupported MMT report id {report_type}")
+        raise AssertionError(f"Engine input used unsupported MMT report id {report_type}")
 
 
 def validate_documented_output_event(message: dict[str, Any]) -> None:
@@ -216,16 +227,47 @@ def probe_alerts() -> list[dict[str, Any]]:
     return bundles
 
 
-@pytest.fixture(scope="session")
-def synthetic_input() -> dict[str, Any]:
-    def manifest_ready() -> bool:
-        try:
-            return int(docker_exec_json("secanod-int-synthetic-events", "/work/synthetic-events-manifest.json").get("produced", 0)) > 0
-        except (AssertionError, json.JSONDecodeError):
-            return False
+INPUT_PRODUCERS = (
+    ("probe-files", "secanod-int-probe-events", "/work/probe-events-manifest.json"),
+    ("synthetic", "secanod-int-synthetic-events", "/work/synthetic-events-manifest.json"),
+)
 
-    wait_until(manifest_ready, timeout=90, interval=1)
-    manifest = docker_exec_json("secanod-int-synthetic-events", "/work/synthetic-events-manifest.json")
+
+def container_exists(name: str) -> bool:
+    result = subprocess.run(
+        ["docker", "inspect", name, "--format", "{{json .State}}"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    return result.returncode == 0
+
+
+def available_input_manifest() -> tuple[str, dict[str, Any]] | None:
+    for mode, container, path in INPUT_PRODUCERS:
+        if not container_exists(container):
+            continue
+        try:
+            manifest = docker_exec_json(container, path)
+        except (AssertionError, json.JSONDecodeError):
+            continue
+        if int(manifest.get("produced", 0)) > 0:
+            return mode, manifest
+    return None
+
+
+@pytest.fixture(scope="session")
+def engine_input() -> dict[str, Any]:
+    deadline = time.monotonic() + 90
+    available: tuple[str, dict[str, Any]] | None = None
+    while time.monotonic() < deadline:
+        available = available_input_manifest()
+        if available is not None:
+            break
+        time.sleep(1)
+    if available is None:
+        raise AssertionError("neither the probe-events nor synthetic-events producer wrote a manifest")
+    mode, manifest = available
     expected = int(manifest["produced"])
 
     def published() -> bool:
@@ -236,4 +278,4 @@ def synthetic_input() -> dict[str, Any]:
     assert len(events) == expected
     for event in events:
         validate_documented_input_event(event)
-    return {"manifest": manifest, "events": events}
+    return {"mode": mode, "manifest": manifest, "events": events}

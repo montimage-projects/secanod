@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - All-modules integration harness under `integration/`: one Compose stack for
   the rule-alert path and pytest chain tests across the four components.
+- `integration/probe-events/`: real mmt-probe session/event reports are
+  published as contract-valid Engine input envelopes; this is the default
+  integration input path, with the synthetic producer retained as an option.
 - `mmt-image`: optional `MMT_PROBE_REPO` build argument and automatic build/runtime
   dependencies when `KAFKA_MODULE` is included in `MMT_PROBE_MODULES`.
 - `mmt-operator` image: the official mmt-operator v1.7.8 image, pinned by

@@ -90,10 +90,12 @@ services:
         MMT_DPI_REF: a84a6050963c0933d948f07576dc11c6626b5b1d
         MMT_SECURITY_REF: a78a4fd4a33a3c4e218c1c4c11e7e1e23b6c7dff
     container_name: secanod-int-mmt-stix
+    entrypoint: ["/usr/bin/tini", "--", "/bin/sh", "/opt/integration/mmt-stix-with-events.sh"]
     command:
       - "-p"
       - "/work/input/ocpp-heartbeat.pcap"
-      - "--no-file-output"
+      - "-o"
+      - "/work/probe"
       - "-X"
       - "kafka-output.enable=true"
       - "-X"
@@ -110,6 +112,7 @@ services:
       - replay-data:/work
       - mmt-plugin-artifacts:/opt/mmt/plugins
       - mmt-rule-artifacts:/opt/mmt/security/rules
+      - ./probe-events/mmt-stix-with-events.sh:/opt/integration/mmt-stix-with-events.sh:ro
     depends_on:
       broker:
         condition: service_healthy
@@ -119,7 +122,26 @@ services:
         condition: service_completed_successfully
     networks: [secanod-int]
 
+  probe-events:
+    profiles: ["probe-events"]
+    image: secanod-int-probe-events:local
+    build:
+      context: ./probe-events
+    container_name: secanod-int-probe-events
+    command: ["python", "produce.py", "--bootstrap", "broker:9092", "--topic", "secanod.int.events", "--hold"]
+    volumes:
+      - replay-data:/work
+    depends_on:
+      broker:
+        condition: service_healthy
+      mmt-stock:
+        condition: service_completed_successfully
+      mmt-stix:
+        condition: service_completed_successfully
+    networks: [secanod-int]
+
   synthetic-events:
+    profiles: ["synthetic-events"]
     <<: *python-service
     container_name: secanod-int-synthetic-events
     command: ["python", "produce.py", "--bootstrap", "broker:9092", "--topic", "secanod.int.events", "--hold"]

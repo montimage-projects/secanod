@@ -6,6 +6,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import httpx
+import pytest
 from stix2validator import ValidationOptions, validate_instance
 
 from conftest import (
@@ -19,7 +20,9 @@ from conftest import (
     UC,
     XAI_TOPIC,
     bundle_rule_id,
+    docker_exec_text,
     kafka_messages,
+    validate_documented_input_event,
     validate_documented_output_event,
     validate_documented_xai_report,
     wait_until,
@@ -36,7 +39,7 @@ def _alert_id(bundle: dict) -> str:
 
 
 def test_stack_is_healthy_and_probe_publishes_stix_alerts(
-    client: httpx.Client, probe_alerts: list[dict], synthetic_input: dict
+    client: httpx.Client, probe_alerts: list[dict], engine_input: dict
 ) -> None:
     gateway = client.get(f"{GATEWAY_URL}/v1/health")
     store = client.get(f"{EVENT_STORE_URL}/v1/health")
@@ -45,10 +48,10 @@ def test_stack_is_healthy_and_probe_publishes_stix_alerts(
     assert gateway.json()["status"] == "up", gateway.json()
     assert probe_alerts, "the STIX/Kafka mmt-probe produced no alert"
     assert {bundle_rule_id(bundle) for bundle in probe_alerts} == {"230"}
-    assert synthetic_input["manifest"]["topic"] == EVENTS_TOPIC
-    assert len(synthetic_input["events"]) == synthetic_input["manifest"]["produced"] > 0
-    assert set(synthetic_input["manifest"]["reportTypes"]) == {100, 1000}
-    assert synthetic_input["manifest"]["stockMmtSecurityReports"] == 0
+    assert engine_input["manifest"]["topic"] == EVENTS_TOPIC
+    assert len(engine_input["events"]) == engine_input["manifest"]["produced"] > 0
+    assert set(engine_input["manifest"]["reportTypes"]) == {100, 1000}
+    assert engine_input["manifest"]["stockMmtSecurityReports"] == 0
 
 
 def test_rule_alerts_produced_equal_accepted_equal_stored(
@@ -74,13 +77,13 @@ def test_rule_alerts_produced_equal_accepted_equal_stored(
     assert set(stored_ids) == produced_ids
 
 
-def test_engine_consumes_events_and_publishes_detections(synthetic_input: dict) -> None:
+def test_engine_consumes_events_and_publishes_detections(engine_input: dict) -> None:
     # Current contract: `consume` reads envelope-form MMT reports from secanod.int.events
     # and publishes schema-valid AnomalyClassified envelopes on secanod.int.detections
     # (secanod-llm-engine README.md:67-88); its consumer starts at earliest
     # (src/secanod_llm_engine/streaming.py:56-64).
     events = kafka_messages(EVENTS_TOPIC, timeout=0.8)
-    assert len(events) == len(synthetic_input["events"])
+    assert len(events) == len(engine_input["events"])
     messages = kafka_messages(DETECTIONS_TOPIC, timeout=8)
     assert messages, (
         "documented envelope-form input is present on secanod.int.events, but no "
@@ -88,6 +91,45 @@ def test_engine_consumes_events_and_publishes_detections(synthetic_input: dict) 
     )
     for message in messages:
         validate_documented_output_event(message)
+
+
+def test_engine_consumes_real_probe_envelopes_and_publishes_detections(engine_input: dict) -> None:
+    if engine_input["mode"] != "probe-files":
+        pytest.skip("the real probe-events producer is not enabled in this input mode")
+    manifest = engine_input["manifest"]
+    expected_ids = set(manifest["eventIds"])
+    events = [
+        message
+        for message in kafka_messages(EVENTS_TOPIC, timeout=0.8)
+        if message.get("eventId") in expected_ids
+    ]
+    assert len(events) == len(expected_ids) == manifest["produced"]
+    assert {int(message["payload"]["report"].split(",", 1)[0]) for message in events} == {100, 1000}
+    assert all(isinstance(message["payload"]["report"], str) for message in events)
+    assert all(message.get("eventType") == "MmtReport" for message in events)
+    assert all(message.get("specVersion") == "1.0" for message in events)
+    for message in events:
+        validate_documented_input_event(message)
+    native_output = docker_exec_text(
+        "secanod-int-probe-events", ["sh", "-c", "cat /work/probe/*_data.csv"]
+    )
+    native_reports = [
+        line for line in native_output.splitlines() if line.startswith(("100,", "1000,"))
+    ]
+    assert sorted(message["payload"]["report"] for message in events) == sorted(native_reports)
+
+    def detection_available() -> bool:
+        return bool(kafka_messages(DETECTIONS_TOPIC, timeout=0.8))
+
+    wait_until(detection_available, timeout=12)
+    detections = kafka_messages(DETECTIONS_TOPIC)
+    for detection in detections:
+        validate_documented_output_event(detection)
+    assert any(
+        {"network_event", "network_flow"}
+        <= {str(item.get("signal")) for item in detection.get("payload", {}).get("indicators", [])}
+        for detection in detections
+    ), "no O5 detection correlates the real probe event and session evidence"
 
 
 def test_xai_produces_one_report_per_rule_alert(probe_alerts: list[dict]) -> None:
