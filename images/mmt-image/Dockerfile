@@ -111,7 +111,7 @@ LABEL org.opencontainers.image.title="mmt-image" \
 
 # Runtime shared libraries that mmt-probe links against (the *-dev packages
 # from the builder are not needed here — only the runtime .so packages).
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
         libpcap0.8t64 libxml2 libconfuse2 \
         ca-certificates tini \
     && rm -rf /var/lib/apt/lists/*
