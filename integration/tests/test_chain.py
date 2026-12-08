@@ -5,14 +5,13 @@ import importlib.util
 import json
 import os
 import shlex
+import subprocess
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
 import pytest
-from stix2validator import ValidationOptions, validate_instance
-
 from conftest import (
     DETECTIONS_TOPIC,
     EVENT_STORE_URL,
@@ -20,7 +19,6 @@ from conftest import (
     FEEDBACK_TOPIC,
     GATEWAY_URL,
     OUTBOUND_ALERTS_TOPIC,
-    RULE_ALERTS_TOPIC,
     UC,
     XAI_TOPIC,
     bundle_rule_id,
@@ -32,8 +30,10 @@ from conftest import (
     validate_documented_input_event,
     validate_documented_output_event,
     validate_documented_xai_report,
+    wait_container_success,
     wait_until,
 )
+from stix2validator import ValidationOptions, validate_instance
 
 # Deliberately non-secret default test credential; the deployment stores only its digest.
 # Make-derived runs may replace it through the environment so the key exists only at run time.
@@ -79,6 +79,85 @@ def test_probe_replay_exits_cleanly_without_restart() -> None:
     assert container_restart_count("secanod-int-mmt-stix") == 0
     assert not state.get("OOMKilled", False)
     assert not state.get("Error")
+
+
+def test_artifact_copy_rerun_is_idempotent_while_plugin_is_mapped() -> None:
+    wait_container_success("secanod-int-mmt-artifacts", timeout=30)
+    reader = "secanod-int-mmap-reader"
+    plugin = "/opt/mmt/plugins/libmmt_tcpip.so"
+    subprocess.run(["docker", "rm", "-f", reader], check=False, capture_output=True)
+    started = subprocess.run(
+        [
+            "docker",
+            "run",
+            "-d",
+            "--name",
+            reader,
+            "--network",
+            "none",
+            "-v",
+            "secanod-int_mmt-plugin-artifacts:/opt/mmt/plugins:ro",
+            "--entrypoint",
+            "/bin/sh",
+            "secanod-int-mmt-stix:local",
+            "-c",
+            "LD_PRELOAD=/opt/mmt/dpi/lib/libmmt_core.so:/opt/mmt/plugins/libmmt_tcpip.so sleep 120",
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert started.returncode == 0, started.stderr.strip()
+    try:
+        def plugin_is_mapped() -> bool:
+            result = subprocess.run(
+                [
+                    "docker",
+                    "exec",
+                    reader,
+                    "sh",
+                    "-c",
+                    "grep -q '/opt/mmt/plugins/libmmt_tcpip.so' /proc/[0-9]*/maps 2>/dev/null",
+                ],
+                check=False,
+                capture_output=True,
+            )
+            return result.returncode == 0
+
+        wait_until(plugin_is_mapped, timeout=5, interval=0.2)
+        inode_before = docker_exec_text(reader, ["stat", "-c", "%i", plugin]).strip()
+        size_before = docker_exec_text(reader, ["stat", "-c", "%s", plugin]).strip()
+        completed_before = container_logs("secanod-int-mmt-artifacts", tail=200).count(
+            "population complete"
+        )
+
+        compose = subprocess.run(
+            ["docker", "compose", "-f", "compose.yaml", "up", "-d", "mmt-artifacts"],
+            cwd=Path(__file__).parents[1],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        assert compose.returncode == 0, compose.stderr.strip()
+
+        def copy_rerun_finished() -> bool:
+            return (
+                container_logs("secanod-int-mmt-artifacts", tail=200).count("population complete")
+                > completed_before
+            )
+
+        wait_until(copy_rerun_finished, timeout=30)
+        state = container_state(reader)
+        assert state.get("Status") == "running", f"mapped reader exited during artifact re-run: {state}"
+        assert docker_exec_text(reader, ["stat", "-c", "%i", plugin]).strip() == inode_before
+        assert docker_exec_text(reader, ["stat", "-c", "%s", plugin]).strip() == size_before
+        assert plugin_is_mapped()
+        leftovers = docker_exec_text(
+            reader, ["sh", "-c", "find /opt/mmt/plugins -name '.mmt-artifact.*' -print"]
+        ).strip()
+        assert not leftovers, f"atomic copy left temporary files: {leftovers}"
+    finally:
+        subprocess.run(["docker", "rm", "-f", reader], check=False, capture_output=True)
 
 
 def test_rule_alerts_produced_equal_accepted_equal_stored(
@@ -127,7 +206,7 @@ def test_engine_consumes_events_and_publishes_detections(engine_input: dict) -> 
 
 def test_engine_consumes_real_probe_envelopes_and_publishes_detections(engine_input: dict) -> None:
     if engine_input["mode"] != "probe-files":
-        pytest.skip("real probe reports are opt-in; run `make test-probe-events` to enable them")
+        pytest.skip("real probe reports are disabled in this synthetic-input run; run `make test-probe-events`")
     manifest = engine_input["manifest"]
     expected_ids = set(manifest["eventIds"])
     events = [
@@ -337,8 +416,6 @@ def test_external_llm_path_is_disabled_unless_anonymised() -> None:
     # The integration deployment must not enable an external endpoint. The components'
     # documented boundary is explicit opt-in plus public/anonymised data (secAnoD-06);
     # full anonymisation in XAI is XA-2.7.
-    import subprocess
-
     def env_of(container: str) -> dict[str, str]:
         result = subprocess.run(
             ["docker", "inspect", container, "--format", "{{json .Config.Env}}"],

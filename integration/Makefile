@@ -1,5 +1,5 @@
 COMPOSE ?= docker compose
-PROBE_EVENTS ?= 0
+PROBE_EVENTS ?= 1
 ifeq ($(PROBE_EVENTS),1)
 COMPOSE_FILES = -f compose.yaml -f compose.probe-events.yaml
 COMPOSE_PROFILES = --profile probe-events

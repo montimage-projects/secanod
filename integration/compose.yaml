@@ -73,7 +73,45 @@ services:
     user: root
     entrypoint: ["/bin/sh", "-c"]
     command:
-      - "cp -a /opt/mmt/plugins/. /artifact-plugins/ && cp -a /opt/mmt/security/rules/. /artifact-rules/"
+      - |
+        set -eu
+
+        copy_tree() {
+          src=$$1
+          dst=$$2
+
+          mkdir -p "$$dst"
+
+          find "$$src" -mindepth 1 -type d | while IFS= read -r path; do
+            rel=$${path#"$$src"/}
+            mkdir -p "$$dst/$$rel"
+            chmod --reference="$$path" "$$dst/$$rel" 2>/dev/null || true
+          done
+
+          find "$$src" -mindepth 1 -type f | while IFS= read -r path; do
+            rel=$${path#"$$src"/}
+            target=$$dst/$$rel
+            if [ -f "$$target" ] && cmp -s "$$path" "$$target"; then
+              continue
+            fi
+            target_dir=$$(dirname "$$target")
+            mkdir -p "$$target_dir"
+            tmp=$$(mktemp "$$target_dir/.mmt-artifact.XXXXXX")
+            if ! cp -a "$$path" "$$tmp"; then
+              rm -f "$$tmp"
+              exit 1
+            fi
+            if ! mv -T "$$tmp" "$$target"; then
+              rm -f "$$tmp"
+              exit 1
+            fi
+          done
+        }
+
+        printf '%s\n' 'mmt-artifacts: population started'
+        copy_tree /opt/mmt/plugins /artifact-plugins
+        copy_tree /opt/mmt/security/rules /artifact-rules
+        printf '%s\n' 'mmt-artifacts: population complete'
     volumes:
       - mmt-plugin-artifacts:/artifact-plugins
       - mmt-rule-artifacts:/artifact-rules
