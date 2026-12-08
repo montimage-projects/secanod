@@ -104,7 +104,7 @@ LABEL org.opencontainers.image.title="mmt-plugin-generator" \
 # Toolchain mmt-plugin drives: C compilers, make, pkg-config (finds mmt-dpi
 # through /usr/share/pkgconfig/mmt-dpi.pc from the package) and python3 for
 # the venv.
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
         gcc clang make pkg-config libc6-dev python3 \
         ca-certificates tini \
     && rm -rf /var/lib/apt/lists/*

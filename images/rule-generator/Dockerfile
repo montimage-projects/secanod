@@ -150,7 +150,7 @@ LABEL org.opencontainers.image.title="rule-generator" \
 
 # gcc and the -dev packages stay in the image: compile_rule runs gcc on every rule.
 # gh is installed without credentials, so the skills' "gh auth status" check fails closed.
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
         build-essential git ca-certificates curl \
         libxml2-dev libxml2-utils libpcap-dev libnghttp2-dev libconfuse-dev libhiredis-dev \
         python3 python3-scapy valgrind tshark gh \
