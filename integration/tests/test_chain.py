@@ -127,6 +127,7 @@ def test_artifact_copy_rerun_is_idempotent_while_plugin_is_mapped() -> None:
         wait_until(plugin_is_mapped, timeout=5, interval=0.2)
         inode_before = docker_exec_text(reader, ["stat", "-c", "%i", plugin]).strip()
         size_before = docker_exec_text(reader, ["stat", "-c", "%s", plugin]).strip()
+        ctime_before = docker_exec_text(reader, ["stat", "-c", "%z", plugin]).strip()
         completed_before = container_logs("secanod-int-mmt-artifacts", tail=200).count(
             "population complete"
         )
@@ -151,6 +152,7 @@ def test_artifact_copy_rerun_is_idempotent_while_plugin_is_mapped() -> None:
         assert state.get("Status") == "running", f"mapped reader exited during artifact re-run: {state}"
         assert docker_exec_text(reader, ["stat", "-c", "%i", plugin]).strip() == inode_before
         assert docker_exec_text(reader, ["stat", "-c", "%s", plugin]).strip() == size_before
+        assert docker_exec_text(reader, ["stat", "-c", "%z", plugin]).strip() == ctime_before
         assert plugin_is_mapped()
         leftovers = docker_exec_text(
             reader, ["sh", "-c", "find /opt/mmt/plugins -name '.mmt-artifact.*' -print"]
