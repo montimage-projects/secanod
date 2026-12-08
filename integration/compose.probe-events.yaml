@@ -1,0 +1,43 @@
+services:
+  mmt-stix:
+    entrypoint: ["/usr/bin/tini", "--", "/bin/bash", "/opt/integration/mmt-stix-with-events.sh"]
+    command:
+      - "-p"
+      - "/work/input/ocpp-heartbeat.pcap"
+      - "-o"
+      - "/work/probe"
+      - "-X"
+      - "kafka-output.enable=true"
+      - "-X"
+      - "kafka-output.hostname=broker"
+      - "-X"
+      - "kafka-output.port=9092"
+      - "-X"
+      - "kafka-output.topic=secanod.int.rule-alerts"
+      - "-X"
+      - "security.output-channel=kafka"
+      - "-X"
+      - "enable-report-version-info=false"
+    volumes:
+      - ./probe-events/mmt-stix-with-events.sh:/opt/integration/mmt-stix-with-events.sh:ro
+
+  synthetic-events:
+    profiles: ["synthetic-events"]
+
+  probe-events:
+    profiles: ["probe-events"]
+    image: secanod-int-probe-events:local
+    build:
+      context: ./probe-events
+    container_name: secanod-int-probe-events
+    command: ["python", "produce.py", "--bootstrap", "broker:9092", "--topic", "secanod.int.events", "--hold"]
+    volumes:
+      - replay-data:/work
+    depends_on:
+      broker:
+        condition: service_healthy
+      mmt-stock:
+        condition: service_completed_successfully
+      mmt-stix:
+        condition: service_completed_successfully
+    networks: [secanod-int]

@@ -87,6 +87,18 @@ def container_state(name: str) -> dict[str, Any]:
     return json.loads(result.stdout)
 
 
+def container_restart_count(name: str) -> int:
+    result = subprocess.run(
+        ["docker", "inspect", name, "--format", "{{.RestartCount}}"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        raise AssertionError(f"container {name} is not inspectable: {result.stderr.strip()}")
+    return int(result.stdout.strip())
+
+
 def container_logs(name: str, tail: int = 80) -> str:
     result = subprocess.run(
         ["docker", "logs", "--tail", str(tail), name],
@@ -271,13 +283,24 @@ def engine_input() -> dict[str, Any]:
         raise AssertionError("neither the probe-events nor synthetic-events producer wrote a manifest")
     mode, manifest = available
     expected = int(manifest["produced"])
+    expected_ids = {str(item) for item in manifest.get("eventIds", [])}
+    if len(expected_ids) != expected:
+        raise AssertionError(f"{mode} manifest does not contain one unique eventId per produced report")
+
+    def current_replay_events() -> list[dict[str, Any]]:
+        return [
+            message
+            for message in kafka_messages(EVENTS_TOPIC, timeout=0.8)
+            if str(message.get("eventId")) in expected_ids
+        ]
 
     def published() -> bool:
-        return len(kafka_messages(EVENTS_TOPIC, timeout=0.8)) >= expected
+        return len(current_replay_events()) == expected
 
     wait_until(published, timeout=30)
-    events = kafka_messages(EVENTS_TOPIC)
+    events = current_replay_events()
     assert len(events) == expected
+    assert {str(event.get("eventId")) for event in events} == expected_ids
     for event in events:
         validate_documented_input_event(event)
     return {"mode": mode, "manifest": manifest, "events": events}

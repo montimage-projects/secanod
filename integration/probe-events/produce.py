@@ -58,9 +58,15 @@ def utc_timestamp(epoch_text: str) -> str:
     )
 
 
-def envelope(line: str, fields: list[str], source_file: str, line_number: int) -> dict[str, Any]:
+def envelope(
+    line: str,
+    fields: list[str],
+    source_file: str,
+    line_number: int,
+    replay_id: str | None = None,
+) -> dict[str, Any]:
     probe_id = fields[1].strip()
-    report_reference = json.dumps([source_file, line_number, line], separators=(",", ":"))
+    report_reference = json.dumps([replay_id, source_file, line_number, line], separators=(",", ":"))
     return {
         "eventId": str(uuid.uuid5(uuid.NAMESPACE_URL, f"mmt-probe-report:{report_reference}")),
         "eventType": EVENT_TYPE,
@@ -83,7 +89,9 @@ def native_report_lines(directory: str | Path) -> list[tuple[str, int, str]]:
     return lines
 
 
-def messages_from_reports(lines: list[tuple[str, int, str]]) -> tuple[list[dict[str, Any]], int]:
+def messages_from_reports(
+    lines: list[tuple[str, int, str]], replay_id: str | None = None
+) -> tuple[list[dict[str, Any]], int]:
     messages: list[dict[str, Any]] = []
     dropped = 0
     for source_file, line_number, line in lines:
@@ -91,7 +99,7 @@ def messages_from_reports(lines: list[tuple[str, int, str]]) -> tuple[list[dict[
         if fields is None:
             dropped += 1
             continue
-        messages.append(envelope(line, fields, source_file, line_number))
+        messages.append(envelope(line, fields, source_file, line_number, replay_id))
     return messages, dropped
 
 
@@ -137,6 +145,7 @@ def stock_security_reports(directory: str | Path) -> list[list[Any]]:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--probe-reports", default="/work/probe")
+    parser.add_argument("--replay-id-file", default="/work/probe-events-replay-id")
     parser.add_argument("--stock-reports", default="/work/stock")
     parser.add_argument("--manifest", default="/work/probe-events-manifest.json")
     parser.add_argument("--bootstrap", default="broker:9092")
@@ -144,15 +153,24 @@ def main() -> int:
     parser.add_argument("--hold", action="store_true", help="keep the container alive after publishing")
     args = parser.parse_args()
 
-    lines = native_report_lines(args.probe_reports)
-    messages, dropped = messages_from_reports(lines)
+    try:
+        replay_id = Path(args.replay_id_file).read_text(encoding="utf-8").strip()
+    except OSError as exc:
+        raise RuntimeError(f"probe replay id file is missing: {args.replay_id_file}") from exc
+    if not replay_id:
+        raise RuntimeError(f"probe replay id file is empty: {args.replay_id_file}")
+    report_directory = Path(args.probe_reports) / replay_id
+    lines = native_report_lines(report_directory)
+    messages, dropped = messages_from_reports(lines, replay_id=replay_id)
     if not messages:
-        raise RuntimeError(f"no native mmt-probe session/event reports found in {args.probe_reports}")
+        raise RuntimeError(f"no native mmt-probe session/event reports found in {report_directory}")
     publish(messages, args.bootstrap, args.topic)
     stock_rows = stock_security_reports(args.stock_reports)
     manifest = {
         "created": datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
         "inputMode": "probe-files",
+        "replayId": replay_id,
+        "reportDirectory": str(report_directory),
         "topic": args.topic,
         "produced": len(messages),
         "droppedUnsupportedOrMalformed": dropped,

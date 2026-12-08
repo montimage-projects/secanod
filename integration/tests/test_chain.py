@@ -4,6 +4,7 @@ import csv
 import importlib.util
 import json
 import os
+import shlex
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -23,6 +24,9 @@ from conftest import (
     UC,
     XAI_TOPIC,
     bundle_rule_id,
+    container_logs,
+    container_restart_count,
+    container_state,
     docker_exec_text,
     kafka_messages,
     validate_documented_input_event,
@@ -66,6 +70,17 @@ def test_stack_is_healthy_and_probe_publishes_stix_alerts(
     assert engine_input["manifest"]["stockMmtSecurityReports"] == 0
 
 
+def test_probe_replay_exits_cleanly_without_restart() -> None:
+    state = container_state("secanod-int-mmt-stix")
+    assert state.get("Status") == "exited", f"unexpected probe container state: {state}"
+    assert int(state.get("ExitCode", -1)) == 0, (
+        f"mmt-probe exited with {state.get('ExitCode')}: {container_logs('secanod-int-mmt-stix')}"
+    )
+    assert container_restart_count("secanod-int-mmt-stix") == 0
+    assert not state.get("OOMKilled", False)
+    assert not state.get("Error")
+
+
 def test_rule_alerts_produced_equal_accepted_equal_stored(
     client: httpx.Client, probe_alerts: list[dict]
 ) -> None:
@@ -94,7 +109,12 @@ def test_engine_consumes_events_and_publishes_detections(engine_input: dict) -> 
     # and publishes schema-valid AnomalyClassified envelopes on secanod.int.detections
     # (secanod-llm-engine README.md:67-88); its consumer starts at earliest
     # (src/secanod_llm_engine/streaming.py:56-64).
-    events = kafka_messages(EVENTS_TOPIC, timeout=0.8)
+    expected_ids = {str(message.get("eventId")) for message in engine_input["events"]}
+    events = [
+        message
+        for message in kafka_messages(EVENTS_TOPIC, timeout=0.8)
+        if str(message.get("eventId")) in expected_ids
+    ]
     assert len(events) == len(engine_input["events"])
     messages = kafka_messages(DETECTIONS_TOPIC, timeout=8)
     assert messages, (
@@ -107,7 +127,7 @@ def test_engine_consumes_events_and_publishes_detections(engine_input: dict) -> 
 
 def test_engine_consumes_real_probe_envelopes_and_publishes_detections(engine_input: dict) -> None:
     if engine_input["mode"] != "probe-files":
-        pytest.skip("the real probe-events producer is not enabled in this input mode")
+        pytest.skip("real probe reports are opt-in; run `make test-probe-events` to enable them")
     manifest = engine_input["manifest"]
     expected_ids = set(manifest["eventIds"])
     events = [
@@ -135,16 +155,23 @@ def test_engine_consumes_real_probe_envelopes_and_publishes_detections(engine_in
         ("repeated_0_data.csv", 1, sample_report),
         ("repeated_0_data.csv", 2, sample_report),
     ]
-    first_messages, first_dropped = producer.messages_from_reports(repeated_entries)
-    second_messages, second_dropped = producer.messages_from_reports(repeated_entries)
-    assert first_dropped == second_dropped == 0
+    first_messages, first_dropped = producer.messages_from_reports(repeated_entries, replay_id="replay-a")
+    second_messages, second_dropped = producer.messages_from_reports(repeated_entries, replay_id="replay-a")
+    other_replay_messages, other_replay_dropped = producer.messages_from_reports(
+        repeated_entries, replay_id="replay-b"
+    )
+    assert first_dropped == second_dropped == other_replay_dropped == 0
     first_ids = [str(message["eventId"]) for message in first_messages]
     assert len(set(first_ids)) == 2, "identical report text at distinct positions still needs unique eventIds"
     assert first_ids == [str(message["eventId"]) for message in second_messages]
+    assert set(first_ids).isdisjoint(
+        str(message["eventId"]) for message in other_replay_messages
+    ), "eventIds must identify this replay rather than a previous replay"
     assert producer.report_fields('1000,3,"source",1700000000.0,"ip-event","198.18.0.1"') is None
 
+    report_directory = shlex.quote(str(manifest["reportDirectory"]))
     native_output = docker_exec_text(
-        "secanod-int-probe-events", ["sh", "-c", "cat /work/probe/*_data.csv"]
+        "secanod-int-probe-events", ["sh", "-c", f"cat {report_directory}/*_data.csv"]
     )
     native_reports = [
         line for line in native_output.splitlines() if line.startswith(("100,", "1000,"))
