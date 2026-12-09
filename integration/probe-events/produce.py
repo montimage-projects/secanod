@@ -5,12 +5,15 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import time
 import uuid
+from collections import defaultdict
+from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime
-from decimal import Decimal, InvalidOperation, ROUND_HALF_EVEN
+from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 from confluent_kafka import Producer
 
@@ -22,11 +25,106 @@ EVENT_TYPE = "MmtReport"
 SPEC_VERSION = "1.0"
 MINIMUM_REPORT_FIELDS = {"100": 26, "1000": 6}
 
+# Explicit librdkafka queue bounds. BufferError is backpressure: delivery
+# callbacks are served with poll() and the same message is retried.
+QUEUE_BUFFERING_MAX_MESSAGES = 10_000
+QUEUE_BUFFERING_MAX_KBYTES = 32_768
+CALLBACK_POLL_INTERVAL = 100
+DELIVERY_ERROR_EXAMPLES = 10
 
-def report_fields(line: str) -> list[str] | None:
+
+class ReportTypeCount:
+    def __init__(self) -> None:
+        self.read = 0
+        self.published = 0
+        self.delivered = 0
+        self.failed = 0
+
+    def as_dict(self) -> dict[str, int]:
+        return {
+            "read": self.read,
+            "published": self.published,
+            "delivered": self.delivered,
+            "failed": self.failed,
+        }
+
+
+class PublishStats:
+    def __init__(self) -> None:
+        self.by_report_type: defaultdict[str, ReportTypeCount] = defaultdict(ReportTypeCount)
+        self.dropped_unsupported_or_malformed = 0
+
+    def total(self, name: str) -> int:
+        return sum(getattr(count, name) for count in self.by_report_type.values())
+
+
+class StreamingManifestWriter:
+    def __init__(self, path: str | Path, initial_fields: dict[str, Any]) -> None:
+        self.path = Path(path)
+        self.temporary_path = self.path.with_name(self.path.name + ".tmp")
+        self.initial_fields = initial_fields
+        self.event_count = 0
+        self._file = None
+        self._first_event = True
+        self._finished = False
+
+    def __enter__(self) -> Self:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._file = self.temporary_path.open("w", encoding="utf-8")
+        self._file.write("{\n")
+        for key, value in self.initial_fields.items():
+            self._write_field(key, value, comma=True)
+        self._file.write('  "eventIds": [')
+        return self
+
+    def __exit__(self, _exc_type, _exc, _traceback) -> None:
+        if self._file is not None and not self._file.closed:
+            self._file.close()
+
+    def _write_field(self, key: str, value: Any, comma: bool) -> None:
+        assert self._file is not None
+        suffix = "," if comma else ""
+        self._file.write(f"  {json.dumps(key)}: {json.dumps(value, ensure_ascii=False)}{suffix}\n")
+
+    def add_event_id(self, event_id: str) -> None:
+        assert self._file is not None
+        self._file.write(",\n" if not self._first_event else "\n")
+        self._file.write(f"    {json.dumps(event_id)}")
+        self._first_event = False
+        self.event_count += 1
+
+    def finish(self, final_fields: dict[str, Any]) -> None:
+        if self._finished:
+            return
+        assert self._file is not None
+        self._file.write("\n  ],\n")
+        items = list(final_fields.items())
+        for index, (key, value) in enumerate(items):
+            self._write_field(key, value, comma=index < len(items) - 1)
+        self._file.write("}\n")
+        self._file.close()
+        os.replace(self.temporary_path, self.path)
+        self._finished = True
+
+
+def csv_fields(line: str) -> list[str] | None:
     try:
-        fields = next(csv.reader([line], strict=True))
+        return next(csv.reader([line], strict=True))
     except csv.Error:
+        return None
+
+
+def report_type_key(fields: list[str] | None) -> str:
+    if not fields:
+        return "unknown"
+    try:
+        return str(int(fields[0].strip()))
+    except (TypeError, ValueError):
+        return "unknown"
+
+
+def valid_report_fields(fields: list[str] | None) -> list[str] | None:
+    if fields is None:
         return None
     minimum_fields = MINIMUM_REPORT_FIELDS.get(fields[0]) if fields else None
     if len(fields) > 4 and fields[0] == "1000" and fields[4] == "ip-event":
@@ -40,6 +138,10 @@ def report_fields(line: str) -> list[str] | None:
     if not timestamp.is_finite():
         return None
     return fields
+
+
+def report_fields(line: str) -> list[str] | None:
+    return valid_report_fields(csv_fields(line))
 
 
 def utc_timestamp(epoch_text: str) -> str:
@@ -77,20 +179,20 @@ def envelope(
     }
 
 
-def native_report_lines(directory: str | Path) -> list[tuple[str, int, str]]:
-    lines: list[tuple[str, int, str]] = []
+def native_report_lines(directory: str | Path) -> Iterator[tuple[str, int, str]]:
     root = Path(directory)
     for path in sorted(root.glob("*_data.csv")):
         if not path.is_file():
             continue
-        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
-            if line.strip():
-                lines.append((path.name, line_number, line))
-    return lines
+        with path.open("r", encoding="utf-8", newline="") as handle:
+            for line_number, line in enumerate(handle, start=1):
+                line = line.rstrip("\r\n")
+                if line.strip():
+                    yield path.name, line_number, line
 
 
 def messages_from_reports(
-    lines: list[tuple[str, int, str]], replay_id: str | None = None
+    lines: Iterable[tuple[str, int, str]], replay_id: str | None = None
 ) -> tuple[list[dict[str, Any]], int]:
     messages: list[dict[str, Any]] = []
     dropped = 0
@@ -103,22 +205,80 @@ def messages_from_reports(
     return messages, dropped
 
 
-def publish(messages: list[dict[str, Any]], bootstrap: str, topic: str) -> None:
-    producer = Producer({"bootstrap.servers": bootstrap, "enable.idempotence": True})
-    errors: list[str] = []
-    for message in messages:
+def delivery_callback(
+    report_type: str, stats: PublishStats, delivery_errors: list[str]
+):
+    def delivered(error, _message) -> None:
+        count = stats.by_report_type[report_type]
+        if error is None:
+            count.delivered += 1
+            return
+        count.failed += 1
+        if len(delivery_errors) < DELIVERY_ERROR_EXAMPLES:
+            delivery_errors.append(f"report type {report_type}: {error}")
+
+    return delivered
+
+
+def publish_report_stream(
+    report_directory: str | Path,
+    replay_id: str,
+    bootstrap: str,
+    topic: str,
+    stats: PublishStats,
+    delivery_errors: list[str],
+    manifest_writer: StreamingManifestWriter,
+    flush_timeout: float,
+) -> None:
+    producer = Producer(
+        {
+            "bootstrap.servers": bootstrap,
+            "enable.idempotence": True,
+            "queue.buffering.max.messages": QUEUE_BUFFERING_MAX_MESSAGES,
+            "queue.buffering.max.kbytes": QUEUE_BUFFERING_MAX_KBYTES,
+        }
+    )
+    since_callback_poll = 0
+    for source_file, line_number, line in native_report_lines(report_directory):
+        parsed = csv_fields(line)
+        report_type = report_type_key(parsed)
+        count = stats.by_report_type[report_type]
+        count.read += 1
+        fields = valid_report_fields(parsed)
+        if fields is None:
+            stats.dropped_unsupported_or_malformed += 1
+            continue
+        message = envelope(line, fields, source_file, line_number, replay_id)
         raw = json.dumps(message, separators=(",", ":"), ensure_ascii=False).encode()
-
-        def delivery(error, _message):
-            if error is not None:
-                errors.append(str(error))
-
-        producer.produce(topic, key=message["eventId"].encode(), value=raw, on_delivery=delivery)
-    remaining = producer.flush(15)
-    if errors:
-        raise RuntimeError("Kafka delivery failed: " + "; ".join(errors))
-    if remaining:
-        raise RuntimeError(f"{remaining} Kafka messages were not delivered within 15s")
+        while True:
+            try:
+                producer.produce(
+                    topic,
+                    key=message["eventId"].encode(),
+                    value=raw,
+                    on_delivery=delivery_callback(report_type, stats, delivery_errors),
+                )
+                break
+            except BufferError:
+                producer.poll(0.1)
+        count.published += 1
+        manifest_writer.add_event_id(str(message["eventId"]))
+        since_callback_poll += 1
+        if since_callback_poll >= CALLBACK_POLL_INTERVAL:
+            producer.poll(0)
+            since_callback_poll = 0
+    producer.poll(0)
+    remaining = producer.flush(flush_timeout)
+    failed = stats.total("failed")
+    if remaining or failed:
+        details = []
+        if remaining:
+            details.append(f"{remaining} Kafka messages were not delivered within {flush_timeout:g}s")
+        if failed:
+            details.append(f"{failed} Kafka deliveries failed")
+            if delivery_errors:
+                details.append("; ".join(delivery_errors))
+        raise RuntimeError(": ".join(details))
 
 
 def stock_security_reports(directory: str | Path) -> list[list[Any]]:
@@ -150,6 +310,7 @@ def main() -> int:
     parser.add_argument("--manifest", default="/work/probe-events-manifest.json")
     parser.add_argument("--bootstrap", default="broker:9092")
     parser.add_argument("--topic", default="secanod.int.events")
+    parser.add_argument("--flush-timeout", type=float, default=120.0)
     parser.add_argument("--hold", action="store_true", help="keep the container alive after publishing")
     args = parser.parse_args()
 
@@ -160,27 +321,81 @@ def main() -> int:
     if not replay_id:
         raise RuntimeError(f"probe replay id file is empty: {args.replay_id_file}")
     report_directory = Path(args.probe_reports) / replay_id
-    lines = native_report_lines(report_directory)
-    messages, dropped = messages_from_reports(lines, replay_id=replay_id)
-    if not messages:
-        raise RuntimeError(f"no native mmt-probe session/event reports found in {report_directory}")
-    publish(messages, args.bootstrap, args.topic)
     stock_rows = stock_security_reports(args.stock_reports)
-    manifest = {
-        "created": datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+    stats = PublishStats()
+    delivery_errors: list[str] = []
+    failure: Exception | None = None
+    initial_fields = {
         "inputMode": "probe-files",
         "replayId": replay_id,
         "reportDirectory": str(report_directory),
         "topic": args.topic,
-        "produced": len(messages),
-        "droppedUnsupportedOrMalformed": dropped,
-        "eventIds": [message["eventId"] for message in messages],
-        "reportTypes": sorted({int(message["payload"]["report"].split(",", 1)[0]) for message in messages}),
-        "stockMmtSecurityReports": len(stock_rows),
-        "stockMmtRuleIds": [str(row[4]) for row in stock_rows],
     }
-    Path(args.manifest).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(manifest, sort_keys=True), flush=True)
+
+    with StreamingManifestWriter(args.manifest, initial_fields) as manifest_writer:
+        try:
+            publish_report_stream(
+                report_directory,
+                replay_id,
+                args.bootstrap,
+                args.topic,
+                stats,
+                delivery_errors,
+                manifest_writer,
+                args.flush_timeout,
+            )
+            if stats.total("published") == 0:
+                raise RuntimeError(
+                    f"no native mmt-probe session/event reports found in {report_directory}"
+                )
+        except Exception as exc:
+            failure = exc
+            raise
+        finally:
+            counts = {
+                report_type: count.as_dict()
+                for report_type, count in sorted(stats.by_report_type.items())
+            }
+            final_fields: dict[str, Any] = {
+                "created": datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+                "read": stats.total("read"),
+                "produced": stats.total("published"),
+                "published": stats.total("published"),
+                "delivered": stats.total("delivered"),
+                "failed": stats.total("failed"),
+                "droppedUnsupportedOrMalformed": stats.dropped_unsupported_or_malformed,
+                "reportTypeCounts": counts,
+                "reportTypes": sorted(
+                    int(report_type)
+                    for report_type, count in stats.by_report_type.items()
+                    if count.published and report_type.isdigit()
+                ),
+                "stockMmtSecurityReports": len(stock_rows),
+                "stockMmtRuleIds": [str(row[4]) for row in stock_rows],
+                "producerQueue": {
+                    "queue.buffering.max.messages": QUEUE_BUFFERING_MAX_MESSAGES,
+                    "queue.buffering.max.kbytes": QUEUE_BUFFERING_MAX_KBYTES,
+                },
+                "flushTimeoutSeconds": args.flush_timeout,
+                "deliveryErrors": delivery_errors,
+            }
+            if failure is not None:
+                final_fields["error"] = str(failure)
+            manifest_writer.finish(final_fields)
+
+    print(
+        json.dumps(
+            {
+                "manifest": args.manifest,
+                "produced": stats.total("published"),
+                "delivered": stats.total("delivered"),
+                "failed": stats.total("failed"),
+                "droppedUnsupportedOrMalformed": stats.dropped_unsupported_or_malformed,
+            },
+            sort_keys=True,
+        ),
+        flush=True,
+    )
     if args.hold:
         while True:
             time.sleep(3600)

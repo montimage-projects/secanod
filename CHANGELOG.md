@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   default contract-valid Engine input, isolated per replay; the synthetic
   producer remains available with `PROBE_EVENTS=0`. Guard tests fail the chain
   if the probe crashes or if artifact re-population is unsafe.
+- High-volume `probe-events` regression coverage with generated native reports.
 - `mmt-image`: optional `MMT_PROBE_REPO` build argument and automatic build/runtime
   dependencies when `KAFKA_MODULE` is included in `MMT_PROBE_MODULES`.
 - `mmt-operator` image: the official mmt-operator v1.7.8 image, pinned by
@@ -52,6 +53,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `probe-events` applies Kafka backpressure instead of failing on a full local
+  queue, streams large replays without loading them into memory, and writes
+  completion manifests with per-report-type delivery counts.
 - Integration artifact population no longer truncates probe-mapped plugins or
   rules when Compose re-runs the one-shot copier: identical files are skipped
   and changed files are installed by same-volume rename.
