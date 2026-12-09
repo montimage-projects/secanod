@@ -42,6 +42,34 @@ at once (see [mmt-image/README.md](mmt-image/README.md#build-arguments)).
 `mmt-operator` contains none of them: it wraps the official upstream image,
 pinned by digest, and only reads the probe's reports.
 
+## Vulnerability scan
+
+Scan a locally built image for vulnerabilities with the platform pipeline's
+Trivy version and severity selection:
+
+```bash
+docker run --rm \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v trivy-cache:/root/.cache \
+  aquasec/trivy:0.76.2 image \
+  --scanners vuln --severity HIGH,CRITICAL <image>
+```
+
+Add `--ignore-unfixed` to count only findings with a fixed version. In the
+2026-12-09 scan the remaining generator-image findings were:
+
+- `linux-libc-dev` (Ubuntu 24.04): 39 CRITICAL and 469 HIGH, none with a fixed
+  Ubuntu package. It stays because both generator images compile C at runtime
+  and glibc's own `bits/local_lim.h` includes `linux/limits.h`; removing the
+  package makes the plugin/rule compile step fail. These are kernel UAPI header
+  CVEs: the image ships headers for compilation, not the host kernel they
+  describe.
+- `golang.org/x/net` v0.60.0 in rule-generator's Docker Compose v5.8.1 binary:
+  one HIGH (`CVE-2026-78661`), fixed in x/net v0.62.0. Compose v5.8.1 is the
+  newest upstream release and is the one bundled by the newest Docker CLI image
+  (29.10.1); there is no patched upstream Compose binary yet. The plugin stays
+  because cyberlab requires `docker compose`.
+
 ## Adding a new service
 
 1. Create `images/<your-service>/` with a `Dockerfile`.

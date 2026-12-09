@@ -6,7 +6,8 @@
 #      aligned MMT set (mmt-dpi 1.11.0, mmt-security a78a4fd) and no model/key,
 #   2. `secrulegen list` shows the six skills,
 #   3. `secrulegen doctor` finds every required dependency and reports only the
-#      expected "no Docker socket" item (DEGRADED, exit 2), and `preflight`
+#      expected "no Docker socket" item (DEGRADED, exit 2) and missing optional
+#      gh, and `preflight`
 #      stops at "no model configured" (exit 64) without calling anything,
 #   4. mmt-security's compile_rule builds a shipped rule with -Werror and
 #      rule_info reads it back; the compiled .so is copied out and checked,
@@ -70,13 +71,13 @@ printf '%s' "$doctor" | python3 -c '
 import json, sys
 checks = json.load(sys.stdin)["checks"]
 required = [c["name"] for c in checks if c["level"] == "required" and not c["ok"]]
-others = [c["name"] for c in checks if c["level"] != "required" and not c["ok"] and c["name"] != "docker"]
+others = [c["name"] for c in checks if c["level"] != "required" and not c["ok"] and c["name"] not in {"docker", "gh"}]
 if required: print("    required checks not ok: " + ", ".join(required))
 if others: print("    unexpected non-ok checks: " + ", ".join(others))
 sys.exit(1 if required or others else 0)
 ' && ok_checks=1 || ok_checks=0
 case "$code" in
-    0|2) [ "$ok_checks" = 1 ] && ok "doctor: every required dependency present; only the Docker socket is missing (exit $code)" \
+    0|2) [ "$ok_checks" = 1 ] && ok "doctor: every required dependency present; only the Docker socket and optional gh are missing (exit $code)" \
                               || bad "doctor: unexpected failing checks (exit $code)" ;;
     *)   bad "doctor exited $code (1 = a required dependency is missing)" ;;
 esac
@@ -88,7 +89,7 @@ else
     bad "preflight: expected exit 64 'no model configured', got exit $code: $out"
 fi
 
-if gh auth status >/dev/null 2>&1; then bad "gh is authenticated"; else ok "gh has no credentials"; fi
+if command -v gh >/dev/null 2>&1; then bad "gh is installed"; else ok "gh is not installed (optional PR/issue paths are unavailable)"; fi
 exit "$failed"
 INNER
 

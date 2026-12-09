@@ -12,8 +12,8 @@ mmt-security, the LTL rule engine.
 The image contains everything the skills' preflight needs: **mmt-dpi 1.11.0**
 in `/opt/mmt/dpi` and an **mmt-security a78a4fd** checkout with `compile_rule`,
 `mmt_sec_standalone` and `rule_info` built. It also has cyberlab v1.4.0, the six
-skills in `/skills`, python3, xmllint, tshark, valgrind, the Docker CLI and an
-unauthenticated `gh`. The MMT refs are the same as [`mmt-image`](../mmt-image/README.md)'s,
+skills in `/skills`, python3, xmllint, tshark, valgrind and the Docker CLI. The
+MMT refs are the same as [`mmt-image`](../mmt-image/README.md)'s,
 so a rule compiled here loads in mmt-image's `mmt-probe` (limit under
 [Results and compiled rules](#results-and-compiled-rules)).
 
@@ -36,13 +36,17 @@ volumes.
 | `source` | fetches SecRuleGen at tag `v0.2.0` and fails unless the tag resolves to the pinned commit |
 | `mmt-dpi` | builds mmt-dpi from source (`ENABLESEC=1`, SecRuleGen's flags) into `/opt/mmt` |
 | `secrulegen` | installs `secrulegen` into `/opt/secrulegen` from upstream's `uv.lock` (`uv sync --locked`) |
-| `runtime` | adds the toolchain, tshark, valgrind, gh, cyberlab and an mmt-security clone (branch `main` at the pinned commit, name table regenerated from mmt-dpi 1.11.0) built as the non-root `agent` user |
+| `runtime` | adds the toolchain, tshark, valgrind, cyberlab and an mmt-security clone (branch `main` at the pinned commit, name table regenerated from mmt-dpi 1.11.0) built as the non-root `agent` user |
 
 uv is downloaded from its GitHub release and checked against a pinned sha256
-per architecture. Upstream copies it from `ghcr.io/astral-sh/uv`; downloading it
-avoids an extra registry. The Docker CLI and the compose plugin are copied from
-`docker:29.0.2-cli`, as upstream does. That image is pinned by version and comes
-from Docker Hub, the same registry `ubuntu` comes from.
+for the build architecture. Upstream copies it from `ghcr.io/astral-sh/uv`;
+downloading it avoids an extra registry. The install stage runs natively on the
+build platform (the glibc build of uv crashes under QEMU user emulation) and uv
+selects the target platform's wheels with `--python-platform`. The Docker CLI
+and the compose plugin are copied from `docker:29.10.1-cli` (pinned by
+multi-arch manifest digest), as upstream does. That image comes from Docker
+Hub, the same registry `ubuntu` comes from; the build checks the copied
+`docker` and `docker compose` versions.
 
 ### Build arguments
 
@@ -54,7 +58,8 @@ from Docker Hub, the same registry `ubuntu` comes from.
 | `MMT_SECURITY_REF` | `a78a4fd4a33a3c4e218c1c4c11e7e1e23b6c7dff` | mmt-security (Montimage/mmt-security `main`) |
 | `CYBERLAB_REF` | `530002fb06a2e2e9a97321b844fa69be19646858` | cyberlab v1.4.0 |
 | `UV_VERSION` (+ `UV_SHA256_AMD64/ARM64`) | `0.13.9` | uv used to install from the lock file |
-| `DOCKER_CLI_VERSION` | `29.0.2` | Docker CLI + compose plugin |
+| `DOCKER_CLI_VERSION` (+ `DOCKER_CLI_BUILD`, `DOCKER_CLI_IMAGE_DIGEST`) | `29.10.1` | Docker CLI image, pinned by version and multi-arch digest |
+| `DOCKER_COMPOSE_VERSION` | `5.8.1` | compose plugin bundled in that image |
 | `AGENT_UID` | `1000` | uid of the `agent` user; on a Linux host use `--build-arg AGENT_UID=$(id -u)` so it can write to mounted dirs |
 
 `MMT_DPI_REF` and `MMT_SECURITY_REF` are the **secAnoD aligned MMT version set**
@@ -142,7 +147,8 @@ for the exact command.
 **The container is the sandbox.** The agent runs shell commands with no
 isolation of its own. Run one skill per container, never on a shared host. The
 skills under `/skills` belong to root and cannot be changed by the agent. The
-image has no push credentials (`gh` is unauthenticated).
+image has no push credentials and no `gh` binary; the skills' optional PR and
+issue creation paths are unavailable in it.
 
 ## Testing
 
@@ -157,10 +163,10 @@ socket**:
    1.11.0 and mmt-security a78a4fd, and that its environment sets no model,
    endpoint, key or token;
 2. checks that `secrulegen list` shows the six skills;
-3. runs `secrulegen doctor`. Every required check must be ok and the only
-   non-ok item may be the expected `docker` (no socket, exit 2). It then runs
-   `secrulegen preflight`, which must stop at "no model configured" (exit 64),
-   and checks that `gh` has no credentials;
+3. runs `secrulegen doctor`. Every required check must be ok; the only non-ok
+   items may be the expected `docker` (no socket, exit 2) and optional `gh`
+   (not installed). It then runs `secrulegen preflight`, which must stop at
+   "no model configured" (exit 64), and checks that `gh` is absent;
 4. compiles a shipped rule (`rules/1.*.xml`) with `compile_rule … -Werror`,
    reads it back with `rule_info`, copies the `.so` out and checks it;
 5. compiles a rule on `tcp.mss`, an attribute added in mmt-dpi 1.11.0, and

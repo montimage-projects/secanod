@@ -24,15 +24,16 @@
 
 # Docker CLI + compose plugin, copied from the official Docker CLI image exactly
 # as upstream SecRuleGen does. It comes from Docker Hub, the registry ubuntu
-# already comes from (no extra registry), and is pinned by version. The CLI is
-# only used when the operator mounts a Docker socket (see README); Ubuntu's
-# docker.io package would pull in a whole daemon and an older compose.
-ARG DOCKER_CLI_VERSION=29.0.2
-ARG UV_VERSION=0.13.9
-ARG UV_IMAGE_DIGEST=sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d
-FROM docker:${DOCKER_CLI_VERSION}-cli AS docker-cli
-
-FROM ghcr.io/astral-sh/uv:${UV_VERSION}@${UV_IMAGE_DIGEST} AS uvbin
+# already comes from (no extra registry). The CLI is only used when the
+# operator mounts a Docker socket (see README); Ubuntu's
+# docker.io package would pull in a whole daemon and an older compose. The
+# upstream image is pinned by version and multi-arch manifest digest; the
+# runtime stage checks the binary versions it copies out of it.
+ARG DOCKER_CLI_VERSION=29.10.1
+ARG DOCKER_CLI_BUILD=c48360f
+ARG DOCKER_CLI_IMAGE_DIGEST=sha256:f65e9c50deb9606383e317aabf6ea5336a5e81721ff038de7ec988b998a6336c
+ARG DOCKER_COMPOSE_VERSION=5.8.1
+FROM docker:${DOCKER_CLI_VERSION}-cli@${DOCKER_CLI_IMAGE_DIGEST} AS docker-cli
 
 # ---------------------------------------------------------------------------
 # Stage: SecRuleGen source at the pinned tag
@@ -91,17 +92,41 @@ RUN git init -q /usr/src/mmt-dpi \
 # ---------------------------------------------------------------------------
 # Stage: secrulegen, installed from the lock file
 # ---------------------------------------------------------------------------
-FROM ubuntu:24.04 AS secrulegen
+FROM --platform=$BUILDPLATFORM ubuntu:24.04 AS secrulegen
 
 ARG DEBIAN_FRONTEND=noninteractive
-# uv, the version upstream builds with, copied from the pinned multi-arch
-# upstream image.
+ARG BUILDARCH
+ARG TARGETARCH
+# uv, the version upstream builds with. Downloaded from its GitHub release and
+# checked against the pinned sha256 for the build architecture, instead of
+# copying it from the ghcr.io/astral-sh/uv image as upstream does (avoids an
+# extra registry). The stage runs on the build platform: the Rust glibc build
+# of uv crashes under QEMU user emulation. uv still installs the target
+# platform's wheels through --python-platform; the venv's /usr/bin/python3
+# symlink is valid in the target Ubuntu image, which has the same Python
+# version on amd64 and arm64.
+ARG UV_VERSION=0.13.9
+ARG UV_SHA256_AMD64=a7fbaff2b9a271d85c1bdb540941090fd1ce011797b4abeb48e4dcd39c2471d5
+ARG UV_SHA256_ARM64=0797542018e541a9288855df555c8077eed06f7a47d206362030480e8ecc9f3d
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        python3 python3-venv ca-certificates \
+        python3 python3-venv ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=uvbin /uv /usr/local/bin/uv
-RUN uv --version
+RUN set -eu; \
+    case "$(dpkg --print-architecture)" in \
+        amd64) target=uv-x86_64-unknown-linux-gnu; sum="${UV_SHA256_AMD64}" ;; \
+        arm64) target=uv-aarch64-unknown-linux-gnu; sum="${UV_SHA256_ARM64}" ;; \
+        *) echo "no pinned uv for $(dpkg --print-architecture)" >&2; exit 1 ;; \
+    esac; \
+    mkdir -p /tmp/uv; \
+    curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors --connect-timeout 20 \
+        -o "/tmp/uv/${target}.tar.gz" \
+        "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${target}.tar.gz"; \
+    echo "${sum}  /tmp/uv/${target}.tar.gz" | sha256sum -c -; \
+    tar -xzf "/tmp/uv/${target}.tar.gz" -C /usr/local/bin --strip-components=1 "${target}/uv"; \
+    rm -rf /tmp/uv; \
+    uv --version
 
 WORKDIR /src
 COPY --from=source /src/pyproject.toml /src/uv.lock /src/README.md /src/LICENSE ./
@@ -115,8 +140,18 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/secrulegen \
     UV_NO_CACHE=1 \
     UV_HTTP_RETRIES=5 \
     UV_HTTP_TIMEOUT=60
-RUN uv sync --locked --no-dev --no-editable \
-    && /opt/secrulegen/bin/secrulegen --help >/dev/null
+RUN set -eu; \
+    case "${TARGETARCH}" in \
+        amd64) python_platform=x86_64-unknown-linux-gnu; soarch=x86_64; wrongarch=aarch64 ;; \
+        arm64) python_platform=aarch64-unknown-linux-gnu; soarch=aarch64; wrongarch=x86_64 ;; \
+        *) echo "no python platform for ${TARGETARCH}" >&2; exit 1 ;; \
+    esac; \
+    uv sync --locked --no-dev --no-editable --no-build --python-platform "${python_platform}"; \
+    find /opt/secrulegen -type f -name "*${soarch}-linux-gnu.so" | grep -q .; \
+    if find /opt/secrulegen -type f -name "*${wrongarch}-linux-gnu.so" | grep -q .; then \
+        echo "found ${wrongarch} extension in a ${TARGETARCH} venv" >&2; exit 1; \
+    fi; \
+    if [ "${BUILDARCH}" = "${TARGETARCH}" ]; then /opt/secrulegen/bin/secrulegen --help >/dev/null; fi
 
 # ---------------------------------------------------------------------------
 # Stage: runtime
@@ -129,18 +164,24 @@ ARG MMT_SECURITY_REF=a78a4fd4a33a3c4e218c1c4c11e7e1e23b6c7dff
 # montimage-projects/cyberlab v1.4.0
 ARG CYBERLAB_REF=530002fb06a2e2e9a97321b844fa69be19646858
 ARG AGENT_UID=1000
+ARG DOCKER_CLI_VERSION
+ARG DOCKER_CLI_BUILD
+ARG DOCKER_COMPOSE_VERSION
 
 LABEL org.opencontainers.image.title="rule-generator" \
       org.opencontainers.image.description="SecRuleGen 0.2.0 (secrulegen): LLM-driven mmt-security rule generation and review, with mmt-dpi 1.11.0 + mmt-security a78a4fd; no model or key included" \
       org.opencontainers.image.source="https://github.com/montimage-projects/secanod" \
       org.opencontainers.image.vendor="Montimage"
 
-# gcc and the -dev packages stay in the image: compile_rule runs gcc on every rule.
-# gh is installed without credentials, so the skills' "gh auth status" check fails closed.
+# gcc and the -dev packages stay in the image: compile_rule runs gcc on every
+# rule. linux-libc-dev stays with libc6-dev: glibc's bits/local_lim.h includes
+# linux/limits.h, so runtime compilation fails without the kernel UAPI headers.
+# gh is not installed: the skills use it only for optional interactive PR/issue
+# creation, and this credential-less image never reaches those paths.
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
         build-essential git ca-certificates curl \
         libxml2-dev libxml2-utils libpcap-dev libnghttp2-dev libconfuse-dev libhiredis-dev \
-        python3 python3-scapy valgrind tshark gh \
+        python3 python3-scapy valgrind tshark \
         tini \
     && rm -rf /var/lib/apt/lists/*
 
@@ -149,6 +190,9 @@ COPY --from=mmt-dpi /etc/ld.so.conf.d/mmt-dpi.conf /etc/ld.so.conf.d/mmt-dpi.con
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 COPY --from=secrulegen /opt/secrulegen /opt/secrulegen
+
+RUN [ "$(docker --version)" = "Docker version ${DOCKER_CLI_VERSION}, build ${DOCKER_CLI_BUILD}" ] \
+    && [ "$(docker compose version --short)" = "${DOCKER_COMPOSE_VERSION}" ]
 
 # The agent runs as a non-root user; the skills and the tool stay owned by root, so the
 # agent shell cannot change them (the file tools are denied separately, by secrulegen).
