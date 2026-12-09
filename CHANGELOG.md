@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Vendored the four secAnoD application services under `services/`
   (`api-gateway`, `event-store`, `llm-engine`, `xai`) with
-  `scripts/vendor-service.sh` and upstream-commit documentation.
+  `scripts/vendor-service.sh`, deterministic screening and upstream-commit
+  documentation.
 - SECASSURED platform documentation covering the shared pipeline, image
   locations, GitOps activation and open integration points.
 - `mmt-operator` image: the official mmt-operator v1.7.8 image, pinned by

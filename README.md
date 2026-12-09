@@ -64,10 +64,10 @@ images from source instead of pulling them, see
 GitLab CI uses the shared SECASSURED security pipeline once per image. The
 pipeline stages are `build` (image build), `test` (the MMT smoke tests and the
 GitLab scanner templates), `security` (container scans), `report` (scan
-artifacts, optional DefectDojo/SecObserve upload and optional GitOps update)
-and `publish` (the supplemental multi-arch MMT image build). Scan jobs are
-allowed to fail so findings remain visible in job artifacts instead of hiding
-the rest of the report.
+artifacts and optional GitOps update; DefectDojo/SecObserve uploads are not
+wired yet) and `publish` (the supplemental multi-arch MMT image build). Scan
+jobs are allowed to fail so findings remain visible in job artifacts instead of
+hiding the rest of the report.
 
 The shared pipeline publishes images to the project GitLab Container Registry
 under the `secanod-` service names. The supplemental multi-arch MMT publish job
