@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Vendored the four secAnoD application services under `services/`
+  (`api-gateway`, `event-store`, `llm-engine`, `xai`) with
+  `scripts/vendor-service.sh` and upstream-commit documentation.
+- SECASSURED platform documentation covering the shared pipeline, image
+  locations, GitOps activation and open integration points.
 - `mmt-operator` image: the official mmt-operator v1.7.8 image, pinned by
   digest, configured from environment variables, with a smoke test, CI
   (GitHub Actions and GitLab CI) and a compose example (MongoDB + operator +
@@ -30,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- GitLab CI now uses the SECASSURED shared security pipeline for the MMT and
+  vendored service images, with scan templates, report uploads, image signing
+  controls and disabled-by-default GitOps updates; the supplemental multi-arch
+  MMT publish job uses non-colliding `-multiarch` repository names.
 - All images pinned to one aligned MMT version set: mmt-dpi v1.11.0
   `d9775bf2`, mmt-security `a78a4fd4` (`02f01e7`, `cbfae04`).
 - `mmt-image`: security analysis on by default; the smoke test requires an

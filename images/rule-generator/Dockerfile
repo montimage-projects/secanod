@@ -28,7 +28,11 @@
 # only used when the operator mounts a Docker socket (see README); Ubuntu's
 # docker.io package would pull in a whole daemon and an older compose.
 ARG DOCKER_CLI_VERSION=29.0.2
+ARG UV_VERSION=0.13.9
+ARG UV_IMAGE_DIGEST=sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d
 FROM docker:${DOCKER_CLI_VERSION}-cli AS docker-cli
+
+FROM ghcr.io/astral-sh/uv:${UV_VERSION}@${UV_IMAGE_DIGEST} AS uvbin
 
 # ---------------------------------------------------------------------------
 # Stage: SecRuleGen source at the pinned tag
@@ -90,31 +94,14 @@ RUN git init -q /usr/src/mmt-dpi \
 FROM ubuntu:24.04 AS secrulegen
 
 ARG DEBIAN_FRONTEND=noninteractive
-# uv, the version upstream builds with. Downloaded from its GitHub release and
-# checked against the pinned sha256 per arch, instead of copying it from the
-# ghcr.io/astral-sh/uv image as upstream does (avoids an extra registry).
-ARG UV_VERSION=0.13.9
-ARG UV_SHA256_AMD64=a7fbaff2b9a271d85c1bdb540941090fd1ce011797b4abeb48e4dcd39c2471d5
-ARG UV_SHA256_ARM64=0797542018e541a9288855df555c8077eed06f7a47d206362030480e8ecc9f3d
-
+# uv, the version upstream builds with, copied from the pinned multi-arch
+# upstream image.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        python3 python3-venv ca-certificates curl \
+        python3 python3-venv ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-RUN set -eu; \
-    case "$(dpkg --print-architecture)" in \
-        amd64) target=uv-x86_64-unknown-linux-gnu; sum="${UV_SHA256_AMD64}" ;; \
-        arm64) target=uv-aarch64-unknown-linux-gnu; sum="${UV_SHA256_ARM64}" ;; \
-        *) echo "no pinned uv for $(dpkg --print-architecture)" >&2; exit 1 ;; \
-    esac; \
-    mkdir -p /tmp/uv; \
-    curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors --connect-timeout 20 \
-        -o "/tmp/uv/${target}.tar.gz" \
-        "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${target}.tar.gz"; \
-    echo "${sum}  /tmp/uv/${target}.tar.gz" | sha256sum -c -; \
-    tar -xzf "/tmp/uv/${target}.tar.gz" -C /usr/local/bin --strip-components=1 "${target}/uv"; \
-    rm -rf /tmp/uv; \
-    uv --version
+COPY --from=uvbin /uv /usr/local/bin/uv
+RUN uv --version
 
 WORKDIR /src
 COPY --from=source /src/pyproject.toml /src/uv.lock /src/README.md /src/LICENSE ./

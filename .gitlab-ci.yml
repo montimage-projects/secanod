@@ -1,27 +1,247 @@
-# GitLab CI — mirrors .github/workflows/images.yml.
-#
-# Builds, smoke-tests and (on default branch / tags) publishes the MMT service
-# images under images/*. The published image is multi-arch (linux/amd64 +
-# linux/arm64) so `docker pull` works on both amd64 and arm64 hosts.
-#
-# This instance has only amd64 runners, so the arm64 image is built via QEMU
-# emulation (buildx + binfmt) on the amd64 runner rather than on a native arm64
-# runner. Emulated arm64 compilation is slow, so it runs only in the `publish`
-# job (default branch / tags), not on every merge request.
-#
-# Adding a new service is a one-line change to the `.image_matrix` list below.
+include:
+  - component: $CI_SERVER_FQDN/secassured/ci-cd-components/security-pipeline@v1.7.1
+    inputs:
+      job_prefix: mmt-image
+      build_stage: build
+      security_stage: security
+      service_name: secanod-mmt-image
+      dockerfile_path: images/mmt-image/Dockerfile
+      build_context: images/mmt-image
+      rules_changes: [.gitlab/**/*, .gitlab-ci.yml, images/mmt-image/**/*]
+      fail_on_severity: CRITICAL,HIGH
+      cosign_required: $COSIGN_REQUIRED
+      attest_sbom: "true"
+  - component: $CI_SERVER_FQDN/secassured/ci-cd-components/security-pipeline@v1.7.1
+    inputs:
+      job_prefix: mmt-plugin-generator
+      build_stage: build
+      security_stage: security
+      service_name: secanod-mmt-plugin-generator
+      dockerfile_path: images/mmt-plugin-generator/Dockerfile
+      build_context: images/mmt-plugin-generator
+      rules_changes: [.gitlab/**/*, .gitlab-ci.yml, images/mmt-plugin-generator/**/*]
+      fail_on_severity: CRITICAL,HIGH
+      cosign_required: $COSIGN_REQUIRED
+      attest_sbom: "true"
+  - component: $CI_SERVER_FQDN/secassured/ci-cd-components/security-pipeline@v1.7.1
+    inputs:
+      job_prefix: rule-generator
+      build_stage: build
+      security_stage: security
+      service_name: secanod-rule-generator
+      dockerfile_path: images/rule-generator/Dockerfile
+      build_context: images/rule-generator
+      rules_changes: [.gitlab/**/*, .gitlab-ci.yml, images/rule-generator/**/*]
+      fail_on_severity: CRITICAL,HIGH
+      cosign_required: $COSIGN_REQUIRED
+      attest_sbom: "true"
+  - component: $CI_SERVER_FQDN/secassured/ci-cd-components/security-pipeline@v1.7.1
+    inputs:
+      job_prefix: mmt-operator
+      build_stage: build
+      security_stage: security
+      service_name: secanod-mmt-operator
+      dockerfile_path: images/mmt-operator/Dockerfile
+      build_context: images/mmt-operator
+      rules_changes: [.gitlab/**/*, .gitlab-ci.yml, images/mmt-operator/**/*]
+      fail_on_severity: CRITICAL,HIGH
+      cosign_required: $COSIGN_REQUIRED
+      attest_sbom: "true"
+  - component: $CI_SERVER_FQDN/secassured/ci-cd-components/security-pipeline@v1.7.1
+    inputs:
+      job_prefix: api-gateway
+      build_stage: build
+      security_stage: security
+      service_name: secanod-api-gateway
+      dockerfile_path: services/api-gateway/Dockerfile
+      build_context: services/api-gateway
+      rules_changes: [.gitlab/**/*, .gitlab-ci.yml, services/api-gateway/**/*]
+      fail_on_severity: CRITICAL,HIGH
+      cosign_required: $COSIGN_REQUIRED
+      attest_sbom: "true"
+      gitops_update_enabled: $GITOPS_UPDATE_ENABLED
+      gitops_update_stage: report
+      gitops_repo_url: $GITOPS_REPO_URL
+      gitops_repo_branch: main
+      gitops_environment: $DEPLOY_ENV
+      gitops_values_file: gitops/environments/${DEPLOY_ENV}/secanod-api-gateway/values.yaml
+      gitops_tag_path: image
+  - component: $CI_SERVER_FQDN/secassured/ci-cd-components/security-pipeline@v1.7.1
+    inputs:
+      job_prefix: event-store
+      build_stage: build
+      security_stage: security
+      service_name: secanod-event-store
+      dockerfile_path: services/event-store/Dockerfile
+      build_context: services/event-store
+      rules_changes: [.gitlab/**/*, .gitlab-ci.yml, services/event-store/**/*]
+      fail_on_severity: CRITICAL,HIGH
+      cosign_required: $COSIGN_REQUIRED
+      attest_sbom: "true"
+      gitops_update_enabled: $GITOPS_UPDATE_ENABLED
+      gitops_update_stage: report
+      gitops_repo_url: $GITOPS_REPO_URL
+      gitops_repo_branch: main
+      gitops_environment: $DEPLOY_ENV
+      gitops_values_file: gitops/environments/${DEPLOY_ENV}/secanod-event-store/values.yaml
+      gitops_tag_path: image
+  - component: $CI_SERVER_FQDN/secassured/ci-cd-components/security-pipeline@v1.7.1
+    inputs:
+      job_prefix: llm-engine
+      build_stage: build
+      security_stage: security
+      service_name: secanod-llm-engine
+      dockerfile_path: services/llm-engine/Dockerfile
+      build_context: services/llm-engine
+      rules_changes: [.gitlab/**/*, .gitlab-ci.yml, services/llm-engine/**/*]
+      fail_on_severity: CRITICAL,HIGH
+      cosign_required: $COSIGN_REQUIRED
+      attest_sbom: "true"
+      gitops_update_enabled: $GITOPS_UPDATE_ENABLED
+      gitops_update_stage: report
+      gitops_repo_url: $GITOPS_REPO_URL
+      gitops_repo_branch: main
+      gitops_environment: $DEPLOY_ENV
+      gitops_values_file: gitops/environments/${DEPLOY_ENV}/secanod-llm-engine/values.yaml
+      gitops_tag_path: image
+  - component: $CI_SERVER_FQDN/secassured/ci-cd-components/security-pipeline@v1.7.1
+    inputs:
+      job_prefix: xai
+      build_stage: build
+      security_stage: security
+      service_name: secanod-xai
+      dockerfile_path: services/xai/Dockerfile
+      build_context: services/xai
+      rules_changes: [.gitlab/**/*, .gitlab-ci.yml, services/xai/**/*]
+      fail_on_severity: CRITICAL,HIGH
+      cosign_required: $COSIGN_REQUIRED
+      attest_sbom: "true"
+      gitops_update_enabled: $GITOPS_UPDATE_ENABLED
+      gitops_update_stage: report
+      gitops_repo_url: $GITOPS_REPO_URL
+      gitops_repo_branch: main
+      gitops_environment: $DEPLOY_ENV
+      gitops_values_file: gitops/environments/${DEPLOY_ENV}/secanod-xai/values.yaml
+      gitops_tag_path: image
+  - component: $CI_SERVER_FQDN/secassured/ci-cd-components/defectdojo-upload@v1.4.0
+    inputs:
+      stage: report
+  - component: $CI_SERVER_FQDN/secassured/ci-cd-components/secobserve-upload@v1.6.0
+    inputs:
+      stage: report
+  - template: Jobs/SAST.gitlab-ci.yml
+  - template: Jobs/Dependency-Scanning.gitlab-ci.yml
+  - template: Jobs/Secret-Detection.gitlab-ci.yml
 
 stages:
   - build
+  - test
+  - security
+  - report
   - publish
 
 variables:
-  # Kubernetes executor runs services in the same pod (reachable via
-  # localhost), not via Docker-executor-style network aliasing - TLS
-  # disabled to avoid cert-sharing complexity across pod containers.
+  GIT_DEPTH: "0"
+  DEPLOY_ENV:
+    value: "dev"
+    description: "Deployment environment used by GitOps update jobs"
+    options:
+      - "dev"
+      - "staging"
+      - "prod"
+  IMAGE_SIGNING_MODE:
+    value: "auto"
+    description: "Image signing mode: auto keeps current branch/tag defaults"
+    options:
+      - "auto"
+      - "true"
+      - "false"
+  GITOPS_UPDATE_MODE:
+    value: "false"
+    description: "GitOps update mode: false disables updates until the secAnoD entries exist"
+    options:
+      - "auto"
+      - "true"
+      - "false"
+  GITOPS_REPO_URL: https://secureflow.assist.ro/secassured/gitops.git
+  DEFECTDOJO_ENABLED:
+    value: "false"
+    description: "Upload scan reports to DefectDojo. A group/project CI/CD variable of the same name overrides this default."
+    options:
+      - "false"
+      - "true"
+  SECOBSERVE_ENABLED:
+    value: "false"
+    description: "Upload scan reports to SecObserve. A group/project CI/CD variable of the same name overrides this default."
+    options:
+      - "false"
+      - "true"
   DOCKER_TLS_CERTDIR: ""
   DOCKER_HOST: "tcp://localhost:2375"
   DOCKER_DRIVER: overlay2
+
+workflow:
+  rules:
+    - if: '$GITOPS_UPDATE_MODE == "true" && $IMAGE_SIGNING_MODE == "true"'
+      variables:
+        COSIGN_REQUIRED: "true"
+        GITOPS_UPDATE_ENABLED: "true"
+    - if: '$GITOPS_UPDATE_MODE == "true" && $IMAGE_SIGNING_MODE == "false"'
+      variables:
+        COSIGN_REQUIRED: "false"
+        GITOPS_UPDATE_ENABLED: "true"
+    - if: '$GITOPS_UPDATE_MODE == "false" && $IMAGE_SIGNING_MODE == "true"'
+      variables:
+        COSIGN_REQUIRED: "true"
+        GITOPS_UPDATE_ENABLED: "false"
+    - if: '$GITOPS_UPDATE_MODE == "false" && $IMAGE_SIGNING_MODE == "false"'
+      variables:
+        COSIGN_REQUIRED: "false"
+        GITOPS_UPDATE_ENABLED: "false"
+    - if: '$GITOPS_UPDATE_MODE == "true" && $IMAGE_SIGNING_MODE == "auto" && ($CI_COMMIT_TAG || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH)'
+      variables:
+        COSIGN_REQUIRED: "true"
+        GITOPS_UPDATE_ENABLED: "true"
+    - if: '$GITOPS_UPDATE_MODE == "true" && $IMAGE_SIGNING_MODE == "auto"'
+      variables:
+        COSIGN_REQUIRED: "false"
+        GITOPS_UPDATE_ENABLED: "true"
+    - if: '$GITOPS_UPDATE_MODE == "false" && $IMAGE_SIGNING_MODE == "auto" && ($CI_COMMIT_TAG || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH)'
+      variables:
+        COSIGN_REQUIRED: "true"
+        GITOPS_UPDATE_ENABLED: "false"
+    - if: '$GITOPS_UPDATE_MODE == "false" && $IMAGE_SIGNING_MODE == "auto"'
+      variables:
+        COSIGN_REQUIRED: "false"
+        GITOPS_UPDATE_ENABLED: "false"
+    - if: '$GITOPS_UPDATE_MODE == "auto" && $IMAGE_SIGNING_MODE == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      variables:
+        COSIGN_REQUIRED: "true"
+        GITOPS_UPDATE_ENABLED: "true"
+    - if: '$GITOPS_UPDATE_MODE == "auto" && $IMAGE_SIGNING_MODE == "true"'
+      variables:
+        COSIGN_REQUIRED: "true"
+        GITOPS_UPDATE_ENABLED: "false"
+    - if: '$GITOPS_UPDATE_MODE == "auto" && $IMAGE_SIGNING_MODE == "false" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      variables:
+        COSIGN_REQUIRED: "false"
+        GITOPS_UPDATE_ENABLED: "true"
+    - if: '$GITOPS_UPDATE_MODE == "auto" && $IMAGE_SIGNING_MODE == "false"'
+      variables:
+        COSIGN_REQUIRED: "false"
+        GITOPS_UPDATE_ENABLED: "false"
+    - if: '$GITOPS_UPDATE_MODE == "auto" && $IMAGE_SIGNING_MODE == "auto" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      variables:
+        COSIGN_REQUIRED: "true"
+        GITOPS_UPDATE_ENABLED: "true"
+    - if: '$GITOPS_UPDATE_MODE == "auto" && $IMAGE_SIGNING_MODE == "auto" && $CI_COMMIT_TAG'
+      variables:
+        COSIGN_REQUIRED: "true"
+        GITOPS_UPDATE_ENABLED: "false"
+    - if: '$GITOPS_UPDATE_MODE == "auto" && $IMAGE_SIGNING_MODE == "auto"'
+      variables:
+        COSIGN_REQUIRED: "false"
+        GITOPS_UPDATE_ENABLED: "false"
 
 .docker:
   image: docker:27-cli
@@ -29,11 +249,7 @@ variables:
     - name: docker:27-dind
       command: ["--mtu=1400"]
   before_script:
-    # bash + coreutils/findutils are needed by the smoke-test script
     - apk add --no-cache bash coreutils findutils
-    # the dind sidecar container can report Running before its internal
-    # daemon has actually finished starting - wait for it instead of
-    # failing on the first connection attempt
     - |
       for i in $(seq 1 30); do
         docker info >/dev/null 2>&1 && break
@@ -41,15 +257,13 @@ variables:
       done
       docker info >/dev/null 2>&1 || { echo "ERROR: Docker daemon never became ready"; exit 1; }
 
-# One entry per service image — shared by the build and publish jobs.
 .image_matrix:
   parallel:
     matrix:
       - IMAGE: [mmt-image, mmt-plugin-generator, rule-generator, mmt-operator]
 
-# --- build + smoke test (native amd64) on branches, tags and merge requests ---
-build_and_test:
-  stage: build
+smoke_test:
+  stage: test
   extends: [.docker, .image_matrix]
   script:
     - docker build -t "$IMAGE:ci" "images/$IMAGE"
@@ -67,51 +281,143 @@ build_and_test:
     - if: '$CI_COMMIT_BRANCH'
       changes: [images/**/*, .gitlab-ci.yml]
 
-# --- build multi-arch (amd64 native + arm64 via QEMU) and publish ------------
-# Default branch & tags only (never on MRs). Builds both architectures with
-# buildx and pushes a single multi-arch manifest to the GitLab registry.
 publish:
   stage: publish
   extends: [.docker, .image_matrix]
   before_script:
     - apk add --no-cache bash coreutils findutils docker-cli-buildx
-    # the dind sidecar container can report Running before its internal
-    # daemon has actually finished starting - wait for it instead of
-    # failing on the first connection attempt
     - |
       for i in $(seq 1 30); do
         docker info >/dev/null 2>&1 && break
         sleep 1
       done
       docker info >/dev/null 2>&1 || { echo "ERROR: Docker daemon never became ready"; exit 1; }
-    # register QEMU emulators so this amd64 runner can build/run arm64
     - docker run --rm --privileged tonistiigi/binfmt --install arm64
-    # a docker-container builder is required for multi-platform builds; it also
-    # caches, so the arm64 layers built for the smoke test are reused on push
     - docker buildx create --use --driver docker-container --name mmtbuilder
   script:
     - |
       set -eu
       echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-      IMG="$CI_REGISTRY_IMAGE/$IMAGE"
+      IMG="$CI_REGISTRY_IMAGE/$IMAGE-multiarch"
 
-      # Validate the arm64 image under emulation before publishing: load the
-      # single-arch arm64 build into the daemon and run the smoke test on it.
       docker buildx build --platform linux/arm64 --load -t "$IMAGE:ci-arm64" "images/$IMAGE"
       if [ -x "images/$IMAGE/tests/smoke-test.sh" ]; then
         IMAGE="$IMAGE:ci-arm64" bash "images/$IMAGE/tests/smoke-test.sh"
       fi
 
-      # tags: always latest + short SHA; also the tag name on tag pipelines
       TAGS="-t $IMG:latest -t $IMG:$CI_COMMIT_SHORT_SHA"
       if [ -n "${CI_COMMIT_TAG:-}" ]; then
         TAGS="$TAGS -t $IMG:$CI_COMMIT_TAG"
       fi
 
-      # build both arches (arm64 layers reused from cache) and push one manifest
       docker buildx build --platform linux/amd64,linux/arm64 $TAGS --push "images/$IMAGE"
       docker buildx imagetools inspect "$IMG:latest"
   rules:
     - if: '$CI_COMMIT_TAG'
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
       changes: [images/**/*, .gitlab-ci.yml]
+
+mmt-image-scan:
+  allow_failure: true
+
+mmt-plugin-generator-scan:
+  allow_failure: true
+
+rule-generator-scan:
+  allow_failure: true
+
+mmt-operator-scan:
+  allow_failure: true
+
+api-gateway-scan:
+  allow_failure: true
+
+event-store-scan:
+  allow_failure: true
+
+llm-engine-scan:
+  allow_failure: true
+
+xai-scan:
+  allow_failure: true
+
+mmt-image-sign:
+  rules:
+    - if: '$COSIGN_REQUIRED == "true" && $CI_COMMIT_TAG'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, images/mmt-image/**/*]
+    - if: '$COSIGN_REQUIRED == "true" && $CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, images/mmt-image/**/*]
+    - if: '$COSIGN_REQUIRED == "true" && $CI_COMMIT_BRANCH'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, images/mmt-image/**/*]
+    - when: never
+
+mmt-plugin-generator-sign:
+  rules:
+    - if: '$COSIGN_REQUIRED == "true" && $CI_COMMIT_TAG'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, images/mmt-plugin-generator/**/*]
+    - if: '$COSIGN_REQUIRED == "true" && $CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, images/mmt-plugin-generator/**/*]
+    - if: '$COSIGN_REQUIRED == "true" && $CI_COMMIT_BRANCH'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, images/mmt-plugin-generator/**/*]
+    - when: never
+
+rule-generator-sign:
+  rules:
+    - if: '$COSIGN_REQUIRED == "true" && $CI_COMMIT_TAG'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, images/rule-generator/**/*]
+    - if: '$COSIGN_REQUIRED == "true" && $CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, images/rule-generator/**/*]
+    - if: '$COSIGN_REQUIRED == "true" && $CI_COMMIT_BRANCH'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, images/rule-generator/**/*]
+    - when: never
+
+mmt-operator-sign:
+  rules:
+    - if: '$COSIGN_REQUIRED == "true" && $CI_COMMIT_TAG'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, images/mmt-operator/**/*]
+    - if: '$COSIGN_REQUIRED == "true" && $CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, images/mmt-operator/**/*]
+    - if: '$COSIGN_REQUIRED == "true" && $CI_COMMIT_BRANCH'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, images/mmt-operator/**/*]
+    - when: never
+
+api-gateway-sign:
+  rules:
+    - if: '$COSIGN_REQUIRED == "true" && $CI_COMMIT_TAG'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, services/api-gateway/**/*]
+    - if: '$COSIGN_REQUIRED == "true" && $CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, services/api-gateway/**/*]
+    - if: '$COSIGN_REQUIRED == "true" && $CI_COMMIT_BRANCH'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, services/api-gateway/**/*]
+    - when: never
+
+event-store-sign:
+  rules:
+    - if: '$COSIGN_REQUIRED == "true" && $CI_COMMIT_TAG'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, services/event-store/**/*]
+    - if: '$COSIGN_REQUIRED == "true" && $CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, services/event-store/**/*]
+    - if: '$COSIGN_REQUIRED == "true" && $CI_COMMIT_BRANCH'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, services/event-store/**/*]
+    - when: never
+
+llm-engine-sign:
+  rules:
+    - if: '$COSIGN_REQUIRED == "true" && $CI_COMMIT_TAG'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, services/llm-engine/**/*]
+    - if: '$COSIGN_REQUIRED == "true" && $CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, services/llm-engine/**/*]
+    - if: '$COSIGN_REQUIRED == "true" && $CI_COMMIT_BRANCH'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, services/llm-engine/**/*]
+    - when: never
+
+xai-sign:
+  rules:
+    - if: '$COSIGN_REQUIRED == "true" && $CI_COMMIT_TAG'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, services/xai/**/*]
+    - if: '$COSIGN_REQUIRED == "true" && $CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, services/xai/**/*]
+    - if: '$COSIGN_REQUIRED == "true" && $CI_COMMIT_BRANCH'
+      changes: [.gitlab/**/*, .gitlab-ci.yml, services/xai/**/*]
+    - when: never
+
