@@ -110,6 +110,7 @@ arguments of each image are in its README under [`images/`](images/README.md).
 │   └── mmt-operator/         # web dashboard (+ compose.yaml: probe -> operator -> MongoDB)
 ├── .github/                  # CI workflow, issue/PR templates, Dependabot
 ├── .gitlab/                  # GitLab issue/MR templates
+├── scripts/                  # CI scanner wrappers
 ├── .gitlab-ci.yml
 ├── CHANGELOG.md · CONTRIBUTING.md · CODE_OF_CONDUCT.md · SECURITY.md
 └── LICENSE · LICENSING.md
@@ -121,6 +122,26 @@ GitHub Actions ([`images.yml`](.github/workflows/images.yml)) and GitLab CI
 ([`.gitlab-ci.yml`](.gitlab-ci.yml)) build and smoke-test every image on each
 change and publish multi-arch images to GHCR and the GitLab Container Registry.
 Triggers, tags and registries: [CONTRIBUTING.md](CONTRIBUTING.md#ci).
+
+## CVE scanning
+
+GitLab CI has a `cve_scan` stage between `build` and `publish`:
+
+- `dependency_scan` runs OSV-Scanner recursively over the repository's
+  lockfiles and manifests. Its JSON report is the job artifact
+  `osv-report/osv-scanner-report.json`.
+- `image_scan` builds each matrix image with the same `docker build` command as
+  `build_and_test`, then scans the resulting image with Trivy before `publish`.
+  It never publishes the scanned image. Its artifacts include the GitLab
+  container-scanning report `trivy-report/gl-container-scanning-report.json`,
+  the raw `trivy-report/trivy-results.json`, and a summary table in the job log.
+
+Both jobs are report-only by default: findings do not fail the pipeline, but a
+scanner that cannot run does fail its job. To enforce a severity policy, run a
+pipeline with `CVE_FAIL_ON` set to a comma-separated subset of `UNKNOWN`,
+`LOW`, `MEDIUM`, `HIGH` and `CRITICAL` (for example
+`CVE_FAIL_ON=HIGH,CRITICAL`). Matching findings then fail the scan job; leave
+it unset or empty for report-only scanning.
 
 ## Contributing
 

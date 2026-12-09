@@ -13,6 +13,7 @@
 
 stages:
   - build
+  - cve_scan
   - publish
 
 variables:
@@ -46,6 +47,48 @@ variables:
   parallel:
     matrix:
       - IMAGE: [mmt-image, mmt-plugin-generator, rule-generator, mmt-operator]
+
+# --- dependency and image CVE scans (report only by default) -----------------
+# With CVE_FAIL_ON unset or empty, findings never fail these jobs. To enforce a
+# policy later, run a pipeline with CVE_FAIL_ON set to a comma-separated subset
+# of UNKNOWN, LOW, MEDIUM, HIGH, CRITICAL (for example CVE_FAIL_ON=HIGH,CRITICAL);
+# findings at those severities then fail the scan job. Scanner errors always fail.
+dependency_scan:
+  stage: cve_scan
+  image:
+    name: ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde
+    entrypoint: [""]
+  script:
+    - sh scripts/scan-source-osv.sh osv-report
+  artifacts:
+    when: always
+    expire_in: 1 month
+    paths:
+      - osv-report/osv-scanner-report.json
+
+image_scan:
+  stage: cve_scan
+  extends: [.docker, .image_matrix]
+  variables:
+    TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  script:
+    # Build exactly as build_and_test does, then scan the local image tarball.
+    # The scan does not use registry credentials and never publishes this image.
+    - docker build -t "$IMAGE:ci" "images/$IMAGE"
+    - sh scripts/scan-image-trivy.sh "$IMAGE:ci" trivy-report
+  artifacts:
+    when: always
+    expire_in: 1 month
+    paths:
+      - trivy-report/
+    reports:
+      container_scanning: trivy-report/gl-container-scanning-report.json
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: [images/**/*, .gitlab-ci.yml, scripts/scan-image-trivy.sh]
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_COMMIT_BRANCH'
+      changes: [images/**/*, .gitlab-ci.yml, scripts/scan-image-trivy.sh]
 
 # --- build + smoke test (native amd64) on branches, tags and merge requests ---
 build_and_test:

@@ -50,8 +50,8 @@ pinned by digest, and only reads the probe's reports.
 3. Register the service in both pipelines by adding its name to the matrix:
    - `.github/workflows/images.yml` → the `image` matrix (in both the `build`
      and `merge` jobs)
-   - `.gitlab-ci.yml` → the `.image_matrix` list (shared by the build and
-     publish jobs)
+   - `.gitlab-ci.yml` → the `.image_matrix` list (shared by the build, CVE scan
+     and publish jobs)
 
 Both CIs build every listed image for **linux/amd64 + linux/arm64**, run its
 smoke test on every merge/PR, and publish a single multi-arch manifest to their

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- GitLab CI `cve_scan` stage: recursive OSV-Scanner dependency reports and
+  Trivy container-scanning reports for every matrix image before publication.
+  Scanning is report-only by default and can enforce severities later through
+  `CVE_FAIL_ON`.
 - `mmt-operator` image: the official mmt-operator v1.7.8 image, pinned by
   digest, configured from environment variables, with a smoke test, CI
   (GitHub Actions and GitLab CI) and a compose example (MongoDB + operator +

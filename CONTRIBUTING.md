@@ -37,10 +37,10 @@ IMAGE=<image> images/<image>/tests/smoke-test.sh   # must end with "smoke test P
 
 - Commit messages and PR titles follow
   [Conventional Commits](https://www.conventionalcommits.org/) (`type(scope): summary`).
-- Shell scripts start with `#!/usr/bin/env bash` (except
-  `images/mmt-operator/entrypoint.sh`: POSIX `sh`, the alpine base has no
-  bash) and must pass
-  `shellcheck -S warning images/*/entrypoint.sh images/*/tests/smoke-test.sh`.
+- Shell scripts start with `#!/usr/bin/env bash` (exceptions:
+  `images/mmt-operator/entrypoint.sh` and the CVE scanner wrappers in
+  `scripts/` are POSIX `sh` for minimal Alpine CI images) and must
+  pass `shellcheck -S warning images/*/entrypoint.sh images/*/tests/smoke-test.sh scripts/*.sh`.
   [hadolint](https://github.com/hadolint/hadolint) is recommended for Dockerfiles
   but not enforced.
 - Update the image README (and `docs/guide.md` if usage changes) and add an
