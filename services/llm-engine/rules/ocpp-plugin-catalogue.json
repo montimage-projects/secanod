@@ -1,0 +1,18 @@
+{
+  "protocol": "OCPP_EXAMPLE",
+  "source": "Montimage/mmt-plugin-generator examples/ocpp, commit 220adc15b9982fdf3f4f51ee22afe4fa3a32bbf1",
+  "attributes": [
+    {"name": "message_type_id", "type": "MMT_U8_DATA", "meaning": "OCPP-J message type: 2 CALL, 3 CALLRESULT, 4 CALLERROR"},
+    {"name": "unique_id", "type": "MMT_STRING_DATA", "meaning": "OCPP-J UniqueId"},
+    {"name": "action", "type": "MMT_STRING_DATA", "meaning": "OCPP action such as Heartbeat or SetChargingProfile"},
+    {"name": "error_code", "type": "MMT_STRING_DATA", "meaning": "CALLERROR errorCode"},
+    {"name": "error_description", "type": "MMT_STRING_DATA", "meaning": "CALLERROR errorDescription"},
+    {"name": "payload", "type": "MMT_BINARY_VAR_DATA", "meaning": "OCPP payload JSON bytes"},
+    {"name": "connector_id", "type": "MMT_U32_DATA", "meaning": "top-level connectorId"},
+    {"name": "id_tag", "type": "MMT_STRING_DATA", "meaning": "idTag of authorisation and transaction messages"},
+    {"name": "charging_limit_x10", "type": "MMT_U32_DATA", "meaning": "first chargingSchedulePeriod limit in tenths"},
+    {"name": "charging_rate_unit", "type": "MMT_STRING_DATA", "meaning": "charging rate unit A or W"},
+    {"name": "message_count", "type": "MMT_U32_DATA", "meaning": "OCPP-J messages completed in the segment"}
+  ],
+  "transport_attributes": ["ip.src", "ip.dst", "tcp.src_port", "tcp.dest_port", "meta.utime"]
+}

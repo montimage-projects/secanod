@@ -1,0 +1,28 @@
+{{- if ne .Values.questdb.service.type "ClusterIP" -}}
+{{- fail "questdb.service.type must be ClusterIP; QuestDB has no authentication in this POC chart" -}}
+{{- end -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "secanod-event-store.questdbName" . }}
+  labels:
+    {{- include "secanod-event-store.labels" . | nindent 4 }}
+    app.kubernetes.io/component: questdb
+spec:
+  type: {{ .Values.questdb.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.questdb.service.httpPort }}
+      targetPort: http
+      protocol: TCP
+    - name: pgwire
+      port: {{ .Values.questdb.service.pgPort }}
+      targetPort: pgwire
+      protocol: TCP
+    - name: ilp
+      port: {{ .Values.questdb.service.ilpPort }}
+      targetPort: ilp
+      protocol: TCP
+  selector:
+    {{- include "secanod-event-store.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: questdb

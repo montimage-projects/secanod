@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://secanod.example/schemas/secopstwin-events-o2.schema.json",
+  "title": "SecOpsTwin event envelope types used by secAnoD (O2)",
+  "type": "object",
+  "required": ["eventId", "eventType", "eventSource", "timestamp", "specVersion", "payload"],
+  "properties": {
+    "eventId": {"type": "string", "minLength": 1},
+    "eventType": {"enum": ["NetworkAnomalyDetected", "AssetObserved", "CommunicationObserved"]},
+    "eventSource": {"type": "string", "minLength": 1},
+    "timestamp": {"type": "string", "format": "date-time"},
+    "specVersion": {"type": "string", "const": "1.0"},
+    "payload": {"type": "object"}
+  },
+  "additionalProperties": true
+}

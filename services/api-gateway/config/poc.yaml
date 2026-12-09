@@ -1,0 +1,34 @@
+uc: UC5
+kafka:
+  bootstrap: 127.0.0.1:9092
+  security: plaintext
+  client_id: secanod-api-gateway
+  group_id: secanod-api-gateway
+sources:
+  rule-alerts:
+    enabled: true
+    topic: secanod.int.rule-alerts
+  detections:
+    enabled: false
+    topic: secanod.int.detections
+xai:
+  enabled: true
+  topic: secanod.int.xai
+  max_entries: 10000
+output:
+  alerts_topic: "{uc}.SECANOD.alerts"
+  health_topic: "{uc}.SECANOD.health"
+filters:
+  include_rules: []
+  exclude_rules: []
+  min_priority: low
+priority_overrides: {}
+event_store:
+  url: http://127.0.0.1:19131
+  timeout_seconds: 2.0
+api:
+  read_only: true
+  feedback: false
+health:
+  interval_seconds: 10
+rule_set_id: null

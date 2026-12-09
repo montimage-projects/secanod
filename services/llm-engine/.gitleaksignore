@@ -1,0 +1,2 @@
+# Public RFC 6455 example nonce in a synthetic-PCAP generator, not a secret.
+4531fd409f6c4bbff84bdbbc820885ff787e6242:scripts/generate_ocpp_heartbeat_pcap.py:generic-api-key:114

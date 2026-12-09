@@ -1,0 +1,388 @@
+{
+  "$defs": {
+    "ApiConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "read_only": {
+          "default": true,
+          "title": "Read Only",
+          "type": "boolean"
+        },
+        "feedback": {
+          "default": false,
+          "title": "Feedback",
+          "type": "boolean"
+        },
+        "auth": {
+          "$ref": "#/$defs/AuthConfig"
+        }
+      },
+      "title": "ApiConfig",
+      "type": "object"
+    },
+    "AuthConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "read_requires_auth": {
+          "default": false,
+          "title": "Read Requires Auth",
+          "type": "boolean"
+        },
+        "keys": {
+          "items": {
+            "$ref": "#/$defs/AuthKeyConfig"
+          },
+          "title": "Keys",
+          "type": "array"
+        }
+      },
+      "title": "AuthConfig",
+      "type": "object"
+    },
+    "AuthKeyConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "operator",
+            "admin"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "api_key_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Api Key Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "role",
+        "api_key_hash"
+      ],
+      "title": "AuthKeyConfig",
+      "type": "object"
+    },
+    "EventStoreConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "default": "http://127.0.0.1:19131",
+          "title": "Url",
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "default": 2.0,
+          "exclusiveMinimum": 0,
+          "title": "Timeout Seconds",
+          "type": "number"
+        }
+      },
+      "title": "EventStoreConfig",
+      "type": "object"
+    },
+    "FiltersConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "include_rules": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Include Rules",
+          "type": "array"
+        },
+        "exclude_rules": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Exclude Rules",
+          "type": "array"
+        },
+        "min_priority": {
+          "default": "low",
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ],
+          "title": "Min Priority",
+          "type": "string"
+        }
+      },
+      "title": "FiltersConfig",
+      "type": "object"
+    },
+    "HealthConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "interval_seconds": {
+          "default": 10.0,
+          "exclusiveMinimum": 0,
+          "title": "Interval Seconds",
+          "type": "number"
+        }
+      },
+      "title": "HealthConfig",
+      "type": "object"
+    },
+    "KafkaConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "bootstrap": {
+          "default": "127.0.0.1:9092",
+          "title": "Bootstrap",
+          "type": "string"
+        },
+        "security": {
+          "default": "plaintext",
+          "enum": [
+            "plaintext",
+            "tls"
+          ],
+          "title": "Security",
+          "type": "string"
+        },
+        "client_id": {
+          "default": "secanod-api-gateway",
+          "title": "Client Id",
+          "type": "string"
+        },
+        "group_id": {
+          "default": "secanod-api-gateway",
+          "title": "Group Id",
+          "type": "string"
+        },
+        "tls_ca_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tls Ca File"
+        },
+        "tls_cert_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tls Cert File"
+        },
+        "tls_key_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tls Key File"
+        },
+        "consumer_fetch_max_bytes": {
+          "default": 1048576,
+          "exclusiveMinimum": 0,
+          "title": "Consumer Fetch Max Bytes",
+          "type": "integer"
+        },
+        "consumer_max_partition_fetch_bytes": {
+          "default": 262144,
+          "exclusiveMinimum": 0,
+          "title": "Consumer Max Partition Fetch Bytes",
+          "type": "integer"
+        },
+        "consumer_max_poll_records": {
+          "default": 100,
+          "exclusiveMinimum": 0,
+          "title": "Consumer Max Poll Records",
+          "type": "integer"
+        },
+        "producer_max_batch_size": {
+          "default": 16384,
+          "exclusiveMinimum": 0,
+          "title": "Producer Max Batch Size",
+          "type": "integer"
+        },
+        "producer_max_request_size": {
+          "default": 1048576,
+          "exclusiveMinimum": 0,
+          "title": "Producer Max Request Size",
+          "type": "integer"
+        },
+        "producer_linger_ms": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Producer Linger Ms",
+          "type": "integer"
+        },
+        "producer_max_inflight_messages": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "title": "Producer Max Inflight Messages",
+          "type": "integer"
+        },
+        "producer_max_inflight_bytes": {
+          "default": 1048576,
+          "exclusiveMinimum": 0,
+          "title": "Producer Max Inflight Bytes",
+          "type": "integer"
+        }
+      },
+      "title": "KafkaConfig",
+      "type": "object"
+    },
+    "OutputConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "alerts_topic": {
+          "default": "{uc}.SECANOD.alerts",
+          "title": "Alerts Topic",
+          "type": "string"
+        },
+        "health_topic": {
+          "default": "{uc}.SECANOD.health",
+          "title": "Health Topic",
+          "type": "string"
+        }
+      },
+      "title": "OutputConfig",
+      "type": "object"
+    },
+    "SourceConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "topic": {
+          "title": "Topic",
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabled",
+        "topic"
+      ],
+      "title": "SourceConfig",
+      "type": "object"
+    },
+    "SourcesConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "rule-alerts": {
+          "$ref": "#/$defs/SourceConfig"
+        },
+        "detections": {
+          "$ref": "#/$defs/SourceConfig"
+        }
+      },
+      "required": [
+        "rule-alerts",
+        "detections"
+      ],
+      "title": "SourcesConfig",
+      "type": "object"
+    },
+    "XaiConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "topic": {
+          "default": "secanod.int.xai",
+          "title": "Topic",
+          "type": "string"
+        },
+        "max_entries": {
+          "default": 10000,
+          "exclusiveMinimum": 0,
+          "title": "Max Entries",
+          "type": "integer"
+        }
+      },
+      "title": "XaiConfig",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "uc": {
+      "title": "Uc",
+      "type": "string"
+    },
+    "kafka": {
+      "$ref": "#/$defs/KafkaConfig"
+    },
+    "sources": {
+      "$ref": "#/$defs/SourcesConfig"
+    },
+    "xai": {
+      "$ref": "#/$defs/XaiConfig"
+    },
+    "output": {
+      "$ref": "#/$defs/OutputConfig"
+    },
+    "filters": {
+      "$ref": "#/$defs/FiltersConfig"
+    },
+    "priority_overrides": {
+      "additionalProperties": {
+        "enum": [
+          "critical",
+          "high",
+          "medium",
+          "low"
+        ],
+        "type": "string"
+      },
+      "title": "Priority Overrides",
+      "type": "object"
+    },
+    "event_store": {
+      "$ref": "#/$defs/EventStoreConfig"
+    },
+    "api": {
+      "$ref": "#/$defs/ApiConfig"
+    },
+    "health": {
+      "$ref": "#/$defs/HealthConfig"
+    },
+    "rule_set_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Rule Set Id"
+    }
+  },
+  "required": [
+    "uc",
+    "sources"
+  ],
+  "title": "GatewayConfig",
+  "type": "object"
+}

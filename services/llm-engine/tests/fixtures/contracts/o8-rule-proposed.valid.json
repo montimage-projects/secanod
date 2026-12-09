@@ -1,0 +1,21 @@
+{
+  "eventId": "9f4d35f3-34e0-4f8e-9d4f-9e7cf90ef6bb",
+  "eventType": "RuleProposed",
+  "eventSource": "secanod.llm-engine.poc",
+  "timestamp": "2027-01-10T10:00:00Z",
+  "specVersion": "1.0",
+  "payload": {
+    "ruleId": "ocpp-heartbeat-flood-poc",
+    "uc": "UC5",
+    "target": {
+      "attack": "OCPP Heartbeat flooding DoS",
+      "protocol": "OCPP_EXAMPLE",
+      "description": "A charge point floods the central system with Heartbeat CALLs."
+    },
+    "attributeCatalogue": ["OCPP_EXAMPLE.message_type_id", "OCPP_EXAMPLE.action"],
+    "ruleXml": "<beginning></beginning>",
+    "compileLog": "",
+    "scores": {},
+    "reviewStatus": "proposed"
+  }
+}

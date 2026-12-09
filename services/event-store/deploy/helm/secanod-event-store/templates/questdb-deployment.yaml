@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "secanod-event-store.questdbName" . }}
+  labels:
+    {{- include "secanod-event-store.labels" . | nindent 4 }}
+    app.kubernetes.io/component: questdb
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "secanod-event-store.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: questdb
+  template:
+    metadata:
+      labels:
+        {{- include "secanod-event-store.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: questdb
+    spec:
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
+      serviceAccountName: {{ include "secanod-event-store.serviceAccountName" . }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: questdb
+          image: "{{ .Values.questdb.image.repository }}:{{ .Values.questdb.image.tag }}"
+          imagePullPolicy: {{ .Values.questdb.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 9000
+              protocol: TCP
+            - name: pgwire
+              containerPort: 8812
+              protocol: TCP
+            - name: ilp
+              containerPort: 9009
+              protocol: TCP
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/questdb
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: {{ .Values.questdb.probes.startup.periodSeconds }}
+            timeoutSeconds: {{ .Values.questdb.probes.startup.timeoutSeconds }}
+            failureThreshold: {{ .Values.questdb.probes.startup.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: {{ .Values.questdb.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.questdb.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.questdb.probes.readiness.failureThreshold }}
+      volumes:
+        - name: data
+          {{- if .Values.questdb.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "secanod-event-store.questdbName" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: tmp
+          emptyDir: {}

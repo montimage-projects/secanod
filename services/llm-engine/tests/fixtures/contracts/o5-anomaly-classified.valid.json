@@ -1,0 +1,23 @@
+{
+  "eventId": "9f4d35f3-34e0-4f8e-9d4f-9e7cf90ef6bb",
+  "eventType": "AnomalyClassified",
+  "eventSource": "secanod.llm-engine.poc",
+  "timestamp": "2027-01-10T10:00:00Z",
+  "specVersion": "1.0",
+  "payload": {
+    "detectionId": "det-0123456789abcdef0123456789abcdef01234567",
+    "uc": "UC5",
+    "entity": {"ip": "192.168.21.225", "assetId": null},
+    "window": {"start": "2027-01-10T09:59:50Z", "end": "2027-01-10T10:00:00Z"},
+    "label": "cyberattack_ocpp16_dos_flooding_heartbeat",
+    "mitre": ["T1498"],
+    "confidence": 0.87,
+    "priority": "high",
+    "indicators": [
+      {"signal": "network_flow", "score": 0.91},
+      {"signal": "application_behavior", "score": 0.74}
+    ],
+    "relatedRuleAlerts": [],
+    "model": {"name": "montimage-dgx-spark", "version": "poc", "profile": "central"}
+  }
+}

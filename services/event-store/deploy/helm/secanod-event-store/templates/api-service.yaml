@@ -1,0 +1,20 @@
+{{- if ne .Values.api.service.type "ClusterIP" -}}
+{{- fail "api.service.type must be ClusterIP; this POC chart has no ingress or external exposure" -}}
+{{- end -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "secanod-event-store.apiName" . }}
+  labels:
+    {{- include "secanod-event-store.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  type: {{ .Values.api.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.api.service.port }}
+      targetPort: http
+      protocol: TCP
+  selector:
+    {{- include "secanod-event-store.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: api

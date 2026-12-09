@@ -1,0 +1,34 @@
+{
+  "name": "secanod-ocpp-golden-v0",
+  "source": "https://zenodo.org/records/14887131",
+  "license": "CC-BY-4.0",
+  "dataset": "Federated OCPP 1.6 Intrusion Detection Dataset",
+  "files": [
+    {
+      "path": "data/golden/v0/ocpp16-app-layer-combined-train.csv.gz",
+      "source_member": "Balanced_OCPP16_APP_Layer/Combined/Train.csv",
+      "sha256": "1444ab2694364a377f3cc64fccf6062c53f990e5d1d1bab7dcf4ef69b1307341",
+      "bytes": 246848
+    },
+    {
+      "path": "data/golden/v0/ocpp16-app-layer-combined-test.csv.gz",
+      "source_member": "Balanced_OCPP16_APP_Layer/Combined/Test.csv",
+      "sha256": "fef98775a626b33cb545595f0d4a08ce04b73482eb836c699addc1bf2ee80650",
+      "bytes": 106116
+    },
+    {
+      "path": "data/golden/v0/ocpp16-tcp-ip-layer-combined-train.csv.gz",
+      "source_member": "Balanced_OCPP16_TCP-IP_Layer/Combined/Train.csv",
+      "sha256": "7b4ffd205e75c2c056fb0dce92a8ba70220a42c433cf670306d017be50abd1ad",
+      "bytes": 729045
+    },
+    {
+      "path": "data/golden/v0/ocpp16-tcp-ip-layer-combined-test.csv.gz",
+      "source_member": "Balanced_OCPP16_TCP-IP_Layer/Combined/Test.csv",
+      "sha256": "25477e6093713c122e9a2c088f7c7f0d1367cf968e3210bfec01d91eee433eb2",
+      "bytes": 310289
+    }
+  ],
+  "ground_truth": "CSV row labels supplied by the dataset publishers",
+  "notes": "Combined train/test CSVs are republished unaltered except gzip compression; no PCAPs are included."
+}

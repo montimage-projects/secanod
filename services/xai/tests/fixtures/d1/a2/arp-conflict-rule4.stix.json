@@ -1,0 +1,171 @@
+{
+  "type": "bundle",
+  "id": "bundle--5f7b7187-fabd-4337-87a4-7f04a49f78a3",
+  "objects": [
+    {
+      "type": "identity",
+      "spec_version": "2.1",
+      "id": "identity--367ac3c6-0c48-4d93-a129-50b3ba3617de",
+      "created": "1970-01-01T00:00:00.000Z",
+      "modified": "1970-01-01T00:00:00.000Z",
+      "name": "MMT-Probe 0",
+      "identity_class": "system",
+      "extensions": {
+        "x-probe-id-ext": {
+          "extension_type": "property-extension",
+          "probe-id": 0,
+          "input-source": "synthetic-a2.pcap"
+        }
+      }
+    },
+    {
+      "type": "observed-data",
+      "spec_version": "2.1",
+      "id": "observed-data--ac763d1d-d6a4-4cd5-926c-cb316fa63cc4",
+      "created": "2023-11-14T22:15:01.500Z",
+      "modified": "2023-11-14T22:15:01.500Z",
+      "first_observed": "2023-11-14T22:15:01.500000Z",
+      "last_observed": "2023-11-14T22:15:01.500000Z",
+      "number_observed": 1,
+      "object_refs": [
+        "ipv4-addr--7dd44d27-f473-5ba9-b12b-0d3a61bbed2e",
+        "mac-addr--967fac00-9dc1-5bf5-81de-be6c1ca430bf",
+        "mac-addr--1d55d8d3-7648-50a8-8131-c528c4edecaa",
+        "mac-addr--337a8b31-a7a1-5855-95af-e55748b1f284",
+        "x-attack-type--36fcff4b-e83c-4b45-8663-70dcba4cacbe"
+      ],
+      "created_by_ref": "identity--367ac3c6-0c48-4d93-a129-50b3ba3617de",
+      "extensions": {
+        "x-observed-data-ext": {
+          "extension_type": "property-extension",
+          "description": "IPv4 address conflict detection (RFC5227). Possible ARP poisoning.",
+          "event_trace": [
+            {
+              "timestamp": 1700000100.1,
+              "description": "An ARP who was requested",
+              "attributes": [
+                [
+                  "arp.ar_op",
+                  1
+                ],
+                [
+                  "arp.ar_sip",
+                  "10.0.0.21"
+                ],
+                [
+                  "arp.ar_tip",
+                  "10.0.0.1"
+                ],
+                [
+                  "arp.ar_sha",
+                  "02:00:00:00:00:aa"
+                ],
+                [
+                  "ethernet.src",
+                  "02:00:00:00:00:aa"
+                ]
+              ]
+            },
+            {
+              "timestamp": 1700000100.6,
+              "description": "An ARP reply with MAC address",
+              "attributes": [
+                [
+                  "arp.ar_op",
+                  2
+                ],
+                [
+                  "arp.ar_sip",
+                  "10.0.0.1"
+                ],
+                [
+                  "arp.ar_tip",
+                  "10.0.0.21"
+                ],
+                [
+                  "arp.ar_sha",
+                  "02:00:00:00:00:01"
+                ],
+                [
+                  "ethernet.src",
+                  "02:00:00:00:00:01"
+                ]
+              ]
+            },
+            {
+              "timestamp": 1700000101.1,
+              "description": "An ARP reply but with different MAC address",
+              "attributes": [
+                [
+                  "arp.ar_op",
+                  2
+                ],
+                [
+                  "arp.ar_sip",
+                  "10.0.0.1"
+                ],
+                [
+                  "arp.ar_tip",
+                  "10.0.0.21"
+                ],
+                [
+                  "arp.ar_sha",
+                  "02:00:00:00:00:aa"
+                ],
+                [
+                  "ethernet.src",
+                  "02:00:00:00:00:aa"
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "ipv4-addr",
+      "spec_version": "2.1",
+      "id": "ipv4-addr--7dd44d27-f473-5ba9-b12b-0d3a61bbed2e",
+      "value": "10.0.0.1"
+    },
+    {
+      "type": "mac-addr",
+      "spec_version": "2.1",
+      "id": "mac-addr--967fac00-9dc1-5bf5-81de-be6c1ca430bf",
+      "value": "02:00:00:00:00:aa"
+    },
+    {
+      "type": "mac-addr",
+      "spec_version": "2.1",
+      "id": "mac-addr--1d55d8d3-7648-50a8-8131-c528c4edecaa",
+      "value": "02:00:00:00:00:01"
+    },
+    {
+      "type": "mac-addr",
+      "spec_version": "2.1",
+      "id": "mac-addr--337a8b31-a7a1-5855-95af-e55748b1f284",
+      "value": "02:00:00:00:00:21"
+    },
+    {
+      "type": "x-attack-type",
+      "id": "x-attack-type--36fcff4b-e83c-4b45-8663-70dcba4cacbe",
+      "name": "IPv4 address conflict detection (RFC5227). Possible ARP poisoning.",
+      "created": "2023-11-14T22:15:01.500Z",
+      "modified": "2023-11-14T22:15:01.500Z",
+      "extensions": {
+        "x-attack-type-ext": {
+          "extension_type": "new-sdo",
+          "priority": "high",
+          "verdict": "detected",
+          "rule_type": "attack"
+        }
+      },
+      "external_references": [
+        {
+          "source_name": "mmt-security",
+          "external_id": "4"
+        }
+      ]
+    }
+  ]
+}

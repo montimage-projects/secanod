@@ -1,0 +1,191 @@
+{
+  "type": "bundle",
+  "id": "bundle--509887a9-c5a5-4e64-875b-606bbc326890",
+  "objects": [
+    {
+      "type": "identity",
+      "spec_version": "2.1",
+      "id": "identity--f74c7655-cd4e-41f0-b112-ec3e7b2c668a",
+      "created": "1970-01-01T00:00:00.000Z",
+      "modified": "1970-01-01T00:00:00.000Z",
+      "name": "MMT-Probe 0",
+      "identity_class": "system",
+      "extensions": {
+        "x-probe-id-ext": {
+          "extension_type": "property-extension",
+          "probe-id": 0,
+          "input-source": "synthetic-a4.pcap"
+        }
+      }
+    },
+    {
+      "type": "observed-data",
+      "spec_version": "2.1",
+      "id": "observed-data--9c01e59f-48bd-469c-a897-eb65d13a0ac5",
+      "created": "2023-11-14T22:16:40.400Z",
+      "modified": "2023-11-14T22:16:40.400Z",
+      "first_observed": "2023-11-14T22:16:40.400000Z",
+      "last_observed": "2023-11-14T22:16:40.400000Z",
+      "number_observed": 1,
+      "object_refs": [
+        "ipv4-addr--c50daabf-e6a3-57b4-b5f0-bc4eaab6fd00",
+        "ipv4-addr--7dd44d27-f473-5ba9-b12b-0d3a61bbed2e",
+        "x-attack-type--c39f99db-256b-4a43-842b-51f03a20e5b5"
+      ],
+      "created_by_ref": "identity--f74c7655-cd4e-41f0-b112-ec3e7b2c668a",
+      "extensions": {
+        "x-observed-data-ext": {
+          "extension_type": "property-extension",
+          "description": "Probable SYN flooding attack (Half TCP handshake without TCP RST)",
+          "event_trace": [
+            {
+              "timestamp": 1700000200.0,
+              "description": "TCP SYN packet",
+              "attributes": [
+                [
+                  "tcp.flags",
+                  2
+                ],
+                [
+                  "ip.src",
+                  "10.0.0.31"
+                ],
+                [
+                  "ip.dst",
+                  "10.0.0.1"
+                ],
+                [
+                  "tcp.src_port",
+                  41000
+                ],
+                [
+                  "tcp.dest_port",
+                  9000
+                ]
+              ]
+            },
+            {
+              "timestamp": 1700000200.1,
+              "description": "TCP [SYN, ACK] packet",
+              "attributes": [
+                [
+                  "tcp.flags",
+                  18
+                ],
+                [
+                  "ip.src",
+                  "10.0.0.1"
+                ],
+                [
+                  "ip.dst",
+                  "10.0.0.31"
+                ],
+                [
+                  "tcp.src_port",
+                  9000
+                ],
+                [
+                  "tcp.dest_port",
+                  41000
+                ]
+              ]
+            },
+            {
+              "timestamp": 1700000200.2,
+              "description": "Repeated TCP SYN packet for another rejected charge-point session",
+              "attributes": [
+                [
+                  "tcp.flags",
+                  2
+                ],
+                [
+                  "ip.src",
+                  "10.0.0.32"
+                ],
+                [
+                  "ip.dst",
+                  "10.0.0.1"
+                ],
+                [
+                  "tcp.src_port",
+                  41001
+                ],
+                [
+                  "tcp.dest_port",
+                  9000
+                ],
+                [
+                  "websocket.path",
+                  "/ocpp/fake-cp-032"
+                ]
+              ]
+            },
+            {
+              "timestamp": 1700000200.3,
+              "description": "HTTP 404 response to rejected WebSocket session establishment",
+              "attributes": [
+                [
+                  "http.status_code",
+                  404
+                ],
+                [
+                  "ip.src",
+                  "10.0.0.1"
+                ],
+                [
+                  "ip.dst",
+                  "10.0.0.32"
+                ],
+                [
+                  "tcp.src_port",
+                  9000
+                ],
+                [
+                  "tcp.dest_port",
+                  41001
+                ],
+                [
+                  "websocket.path",
+                  "/ocpp/fake-cp-032"
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "ipv4-addr",
+      "spec_version": "2.1",
+      "id": "ipv4-addr--c50daabf-e6a3-57b4-b5f0-bc4eaab6fd00",
+      "value": "10.0.0.32"
+    },
+    {
+      "type": "ipv4-addr",
+      "spec_version": "2.1",
+      "id": "ipv4-addr--7dd44d27-f473-5ba9-b12b-0d3a61bbed2e",
+      "value": "10.0.0.1"
+    },
+    {
+      "type": "x-attack-type",
+      "id": "x-attack-type--c39f99db-256b-4a43-842b-51f03a20e5b5",
+      "name": "Probable SYN flooding attack (Half TCP handshake without TCP RST)",
+      "created": "2023-11-14T22:16:40.400Z",
+      "modified": "2023-11-14T22:16:40.400Z",
+      "extensions": {
+        "x-attack-type-ext": {
+          "extension_type": "new-sdo",
+          "priority": "high",
+          "verdict": "detected",
+          "rule_type": "attack"
+        }
+      },
+      "external_references": [
+        {
+          "source_name": "mmt-security",
+          "external_id": "56"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "accuracy": 0.5,
+  "correct": 3,
+  "dataset": {
+    "path": "/home/montimage/workspace/secassured/secanod-llm-engine/data/finetuning/synthetic-window-test.jsonl",
+    "rows": 6,
+    "sha256": "4f1cfbeac1bd83160f84e50d2ae30737f8be3b23e5fd6f82f9b076693d7120e7"
+  },
+  "model": {
+    "inference_model": "secanod-window-classifier",
+    "name": "secanod-window-classifier",
+    "version": "v1"
+  },
+  "per_label": {
+    "heartbeat_flood": {
+      "correct": 0,
+      "total": 3
+    },
+    "normal": {
+      "correct": 3,
+      "total": 3
+    }
+  },
+  "predictions": [
+    {
+      "correct": true,
+      "expected": "normal",
+      "predicted": "normal"
+    },
+    {
+      "correct": true,
+      "expected": "normal",
+      "predicted": "normal"
+    },
+    {
+      "correct": false,
+      "expected": "heartbeat_flood",
+      "predicted": "normal"
+    },
+    {
+      "correct": false,
+      "expected": "heartbeat_flood",
+      "predicted": "normal"
+    },
+    {
+      "correct": true,
+      "expected": "normal",
+      "predicted": "normal"
+    },
+    {
+      "correct": false,
+      "expected": "heartbeat_flood",
+      "predicted": "normal"
+    }
+  ],
+  "run_id": "model-benchmark-81b1983855622f65",
+  "total": 6
+}

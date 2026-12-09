@@ -1,0 +1,84 @@
+{
+  "type": "bundle",
+  "id": "bundle--0eb10cb7-08c5-40df-8758-4ac3303499cb",
+  "objects": [
+    {
+      "type": "identity",
+      "spec_version": "2.1",
+      "id": "identity--3379c8b1-9ee9-4568-ba5b-0d78e7d466f0",
+      "created": "1970-01-01T00:00:00.000Z",
+      "modified": "1970-01-01T00:00:00.000Z",
+      "name": "MMT-Probe 3",
+      "identity_class": "system",
+      "extensions": {
+        "x-probe-id-ext": {
+          "extension_type": "property-extension",
+          "probe-id": 3,
+          "input-source": "/data/input/a1.pcap"
+        }
+      }
+    },
+    {
+      "type": "observed-data",
+      "spec_version": "2.1",
+      "id": "observed-data--1d055486-45de-4595-ba53-879c468f757c",
+      "created": "2023-05-09T13:04:10.123Z",
+      "modified": "2023-05-09T13:04:10.123Z",
+      "first_observed": "2023-05-09T13:04:10.123456Z",
+      "last_observed": "2023-05-09T13:04:10.123456Z",
+      "number_observed": 1,
+      "object_refs": [
+        "ipv4-addr--a1784191-0e18-5c7f-9e18-5d7d13a0f07b",
+        "mac-addr--25aa4fff-ae66-5f8d-8c46-683174883c1e",
+        "mac-addr--da942693-08d3-5ced-9d88-23c3f69444b1",
+        "x-attack-type--8477f2fd-6217-40ac-b1eb-89ca0ebf816d"
+      ],
+      "created_by_ref": "identity--3379c8b1-9ee9-4568-ba5b-0d78e7d466f0",
+      "extensions": {
+        "x-observed-data-ext": {
+          "extension_type": "property-extension",
+          "description": "IPv4 address conflict detection (RFC5227). Possible arp poisoning."
+        }
+      }
+    },
+    {
+      "type": "ipv4-addr",
+      "spec_version": "2.1",
+      "id": "ipv4-addr--a1784191-0e18-5c7f-9e18-5d7d13a0f07b",
+      "value": "192.168.21.70"
+    },
+    {
+      "type": "mac-addr",
+      "spec_version": "2.1",
+      "id": "mac-addr--25aa4fff-ae66-5f8d-8c46-683174883c1e",
+      "value": "7a:8f:d9:4a:4c:4c"
+    },
+    {
+      "type": "mac-addr",
+      "spec_version": "2.1",
+      "id": "mac-addr--da942693-08d3-5ced-9d88-23c3f69444b1",
+      "value": "9e:0f:77:4e:b5:80"
+    },
+    {
+      "type": "x-attack-type",
+      "id": "x-attack-type--8477f2fd-6217-40ac-b1eb-89ca0ebf816d",
+      "name": "IPv4 address conflict detection (RFC5227). Possible arp poisoning.",
+      "created": "2023-05-09T13:04:10.123Z",
+      "modified": "2023-05-09T13:04:10.123Z",
+      "extensions": {
+        "x-attack-type-ext": {
+          "extension_type": "new-sdo",
+          "priority": "high",
+          "verdict": "detected",
+          "rule_type": "attack"
+        }
+      },
+      "external_references": [
+        {
+          "source_name": "mmt-security",
+          "external_id": "5"
+        }
+      ]
+    }
+  ]
+}

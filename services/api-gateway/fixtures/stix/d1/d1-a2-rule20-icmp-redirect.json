@@ -1,0 +1,77 @@
+{
+  "type": "bundle",
+  "id": "bundle--43b1c8e9-b2b7-4907-8d31-d6c4dd2c4595",
+  "objects": [
+    {
+      "type": "identity",
+      "spec_version": "2.1",
+      "id": "identity--a5a59f1b-880d-48d6-988b-c97664447ceb",
+      "created": "1970-01-01T00:00:00.000Z",
+      "modified": "1970-01-01T00:00:00.000Z",
+      "name": "MMT-Probe 3",
+      "identity_class": "system",
+      "extensions": {
+        "x-probe-id-ext": {
+          "extension_type": "property-extension",
+          "probe-id": 3,
+          "input-source": "/data/input/a2.pcap"
+        }
+      }
+    },
+    {
+      "type": "observed-data",
+      "spec_version": "2.1",
+      "id": "observed-data--38294dac-2d6b-4e9e-8870-3d01bd8d66bd",
+      "created": "2023-05-09T12:54:05.358Z",
+      "modified": "2023-05-09T12:54:05.358Z",
+      "first_observed": "2023-05-09T12:54:05.358700Z",
+      "last_observed": "2023-05-09T12:54:05.358700Z",
+      "number_observed": 1,
+      "object_refs": [
+        "ipv4-addr--7a9db10a-64f3-5c6f-8c7f-e6813ed39d8f",
+        "ipv4-addr--77751da9-0a00-5783-84dd-0dc2986891fc",
+        "x-attack-type--d36a1574-847f-4745-97ad-97151323cb05"
+      ],
+      "created_by_ref": "identity--a5a59f1b-880d-48d6-988b-c97664447ceb",
+      "extensions": {
+        "x-observed-data-ext": {
+          "extension_type": "property-extension",
+          "description": "4 consecutive ICMP redirect packets. Possibly ICMP redirect flood."
+        }
+      }
+    },
+    {
+      "type": "ipv4-addr",
+      "spec_version": "2.1",
+      "id": "ipv4-addr--7a9db10a-64f3-5c6f-8c7f-e6813ed39d8f",
+      "value": "192.168.21.225"
+    },
+    {
+      "type": "ipv4-addr",
+      "spec_version": "2.1",
+      "id": "ipv4-addr--77751da9-0a00-5783-84dd-0dc2986891fc",
+      "value": "192.168.21.128"
+    },
+    {
+      "type": "x-attack-type",
+      "id": "x-attack-type--d36a1574-847f-4745-97ad-97151323cb05",
+      "name": "4 consecutive ICMP redirect packets. Possibly ICMP redirect flood.",
+      "created": "2023-05-09T12:54:05.358Z",
+      "modified": "2023-05-09T12:54:05.358Z",
+      "extensions": {
+        "x-attack-type-ext": {
+          "extension_type": "new-sdo",
+          "priority": "high",
+          "verdict": "detected",
+          "rule_type": "attack"
+        }
+      },
+      "external_references": [
+        {
+          "source_name": "mmt-security",
+          "external_id": "20"
+        }
+      ]
+    }
+  ]
+}

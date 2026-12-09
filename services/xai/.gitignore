@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# Local POC/demo output
+demo-out/
+out/
+.tmp*/
+
+# Local secrets/config overrides
+.env
+*.local.yaml
+*.local.yml
+.idd/cache/
+.verify/

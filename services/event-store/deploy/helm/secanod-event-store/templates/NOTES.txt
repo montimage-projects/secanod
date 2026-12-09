@@ -1,0 +1,8 @@
+secAnoD Event Store release {{ .Release.Name }} installed.
+
+Services are ClusterIP-only:
+- API: {{ include "secanod-event-store.apiName" . }}:{{ .Values.api.service.port }}
+- QuestDB HTTP/PostgreSQL-wire/ILP: {{ include "secanod-event-store.questdbName" . }}:{{ .Values.questdb.service.httpPort }}/{{ .Values.questdb.service.pgPort }}/{{ .Values.questdb.service.ilpPort }}
+- Redpanda Kafka: {{ include "secanod-event-store.redpandaName" . }}:{{ .Values.redpanda.service.port }}
+
+The default application image is local ({{ .Values.image.repository }}:{{ .Values.image.tag }}). Override image references for a real deployment. Backup and restore commands are documented in docs/backup-restore.md.

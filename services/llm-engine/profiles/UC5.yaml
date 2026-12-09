@@ -1,0 +1,18 @@
+uc: UC5
+profile: central
+dataset_classification: public
+window:
+  seconds: 10
+  step_seconds: 10
+signals:
+  network_flow:
+    detector: isolation_forest
+  application_behavior:
+    detector: isolation_forest
+  rule_alert:
+    detector: rule_alert
+correlation:
+  min_independent_indicators: 2
+scope:
+  protocols: [OCPP_EXAMPLE]
+  threat_classes: [dos_flooding_heartbeat]

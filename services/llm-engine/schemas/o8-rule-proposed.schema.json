@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://secanod.local/schemas/o8-rule-proposed.schema.json",
+  "title": "O8 RuleProposed",
+  "type": "object",
+  "required": ["eventId", "eventType", "eventSource", "timestamp", "specVersion", "payload"],
+  "properties": {
+    "eventId": {"type": "string", "minLength": 1},
+    "eventType": {"const": "RuleProposed"},
+    "eventSource": {"type": "string", "minLength": 1},
+    "timestamp": {"type": "string", "format": "date-time"},
+    "specVersion": {"const": "1.0"},
+    "payload": {
+      "type": "object",
+      "required": ["ruleId", "uc", "target", "attributeCatalogue", "ruleXml", "scores", "reviewStatus"],
+      "properties": {
+        "ruleId": {"type": "string", "minLength": 1},
+        "uc": {"type": "string", "minLength": 1},
+        "target": {
+          "type": "object",
+          "required": ["attack", "protocol", "description"],
+          "properties": {
+            "attack": {"type": "string", "minLength": 1},
+            "protocol": {"type": "string", "minLength": 1},
+            "description": {"type": "string", "minLength": 1}
+          },
+          "additionalProperties": false
+        },
+        "attributeCatalogue": {"type": "array", "items": {"type": "string"}},
+        "ruleXml": {"type": "string", "minLength": 1},
+        "compileLog": {"type": "string"},
+        "scores": {"type": "object"},
+        "reviewStatus": {"type": "string", "enum": ["proposed", "approved", "rejected"]}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

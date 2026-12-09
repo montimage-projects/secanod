@@ -1,0 +1,85 @@
+{
+  "type": "bundle",
+  "id": "bundle--187a38a3-9b54-4da8-9dc5-de402bf63d66",
+  "objects": [
+    {
+      "type": "identity",
+      "spec_version": "2.1",
+      "id": "identity--b54b06d5-6713-4ded-a313-ae69044e6684",
+      "created": "1970-01-01T00:00:00.000Z",
+      "modified": "1970-01-01T00:00:00.000Z",
+      "name": "MMT-Probe synthetic fixture",
+      "identity_class": "system",
+      "extensions": {
+        "x-probe-id-ext": {
+          "extension_type": "property-extension",
+          "probe-id": 1,
+          "input-source": "synthetic-d1-a1-a4.pcap"
+        }
+      }
+    },
+    {
+      "type": "observed-data",
+      "spec_version": "2.1",
+      "id": "observed-data--5aac2c09-1647-4355-8c2f-348aef11a90b",
+      "created": "2027-01-10T10:03:00.000Z",
+      "modified": "2027-01-10T10:03:00.000Z",
+      "first_observed": "2027-01-10T10:03:00.000Z",
+      "last_observed": "2027-01-10T10:03:00.000Z",
+      "number_observed": 1,
+      "object_refs": [
+        "ipv4-addr--6679c452-13bc-40c5-8863-e3355ff22f85",
+        "ipv4-addr--52686eb3-b180-47b6-b872-ecaa2330a99c",
+        "x-attack-type--6e9a8bc8-8a2b-449a-ac98-e7c1897bfc74"
+      ],
+      "created_by_ref": "identity--b54b06d5-6713-4ded-a313-ae69044e6684",
+      "extensions": {
+        "x-observed-data-ext": {
+          "extension_type": "property-extension",
+          "description": "Unauthorised access followed by connection flood."
+        }
+      }
+    },
+    {
+      "type": "ipv4-addr",
+      "spec_version": "2.1",
+      "id": "ipv4-addr--6679c452-13bc-40c5-8863-e3355ff22f85",
+      "value": "203.0.113.10"
+    },
+    {
+      "type": "ipv4-addr",
+      "spec_version": "2.1",
+      "id": "ipv4-addr--52686eb3-b180-47b6-b872-ecaa2330a99c",
+      "value": "198.51.100.20"
+    },
+    {
+      "type": "x-attack-type",
+      "id": "x-attack-type--6e9a8bc8-8a2b-449a-ac98-e7c1897bfc74",
+      "name": "Unauthorised access followed by connection flood.",
+      "created": "2027-01-10T10:03:00.000Z",
+      "modified": "2027-01-10T10:03:00.000Z",
+      "extensions": {
+        "x-attack-type-ext": {
+          "extension_type": "new-sdo",
+          "priority": "critical",
+          "verdict": "detected",
+          "rule_type": "attack"
+        }
+      },
+      "external_references": [
+        {
+          "source_name": "mmt-security",
+          "external_id": "231"
+        }
+      ]
+    },
+    {
+      "type": "x-mmt-session",
+      "id": "x-mmt-session--187a38a3-9b54-4da8-9dc5-de402bf63d66",
+      "client": "203.0.113.10",
+      "server": "198.51.100.20",
+      "cport": 43000,
+      "sport": 38412
+    }
+  ]
+}

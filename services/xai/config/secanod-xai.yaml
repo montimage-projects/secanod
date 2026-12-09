@@ -1,0 +1,34 @@
+# Safe local defaults. Environment variables override these values.
+uc: UC5
+instance: local
+mode: template
+related_window_seconds: 300
+related_alert_limit: 50
+report_max_bytes: 1048576
+llm:
+  base_url: http://127.0.0.1:8801/v1
+  model: montimage-dgx-spark
+  timeout_seconds: 10
+  allow_external: false
+  anonymize_external: false
+  # Maximum simultaneous model requests in llm mode, independent of report worker count.
+  max_concurrent_requests: 1
+  # Exact hostnames, IP addresses, or CIDR ranges approved as on-prem endpoints; empty keeps the strict default.
+  allowed_onprem_endpoints: []
+kafka:
+  bootstrap_servers: ""
+  rule_alerts_topic: secanod.int.rule-alerts
+  detections_topic: secanod.int.detections
+  xai_topic: secanod.int.xai
+  group_id: secanod-xai
+  # Maximum messages waiting for report workers before input partitions are paused.
+  processing_queue_size: 1
+  # Report worker threads processing the bounded handoff queue.
+  report_workers: 4
+event_store:
+  # Empty keeps local CLI/demo runs memory-only. Set http://127.0.0.1:19120 when the Event Store stack runs.
+  base_url: ""
+  timeout_seconds: 5
+  history_limit: 50
+  # Maximum age of a cached entity-search superset; 0 disables that cache.
+  cache_ttl_seconds: 5

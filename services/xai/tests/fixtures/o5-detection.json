@@ -1,0 +1,43 @@
+{
+  "eventId": "7b2a2c02-ec4c-4fbb-a6ee-4f13f9c90001",
+  "eventType": "AnomalyClassified",
+  "eventSource": "secanod.llm-engine.poc",
+  "timestamp": "2023-11-14T22:13:25.000Z",
+  "specVersion": "1.0",
+  "payload": {
+    "detectionId": "det-4969b545274ebf64b000ba02b6b2abbf5d100bf8",
+    "uc": "UC5",
+    "entity": {
+      "ip": "10.0.0.11",
+      "assetId": "charge-point-011"
+    },
+    "window": {
+      "start": "2023-11-14T22:13:15.000Z",
+      "end": "2023-11-14T22:13:25.000Z"
+    },
+    "label": "heartbeat-flood",
+    "mitre": [
+      "T1499"
+    ],
+    "confidence": 0.93,
+    "priority": "high",
+    "indicators": [
+      {
+        "signal": "ocpp heartbeat rate",
+        "score": 0.95
+      },
+      {
+        "signal": "tcp session rate",
+        "score": 0.81
+      }
+    ],
+    "relatedRuleAlerts": [
+      "bundle--914668fc-4392-4933-a45f-08e54ddea3be"
+    ],
+    "model": {
+      "name": "statistical-baseline",
+      "version": "poc",
+      "profile": "central"
+    }
+  }
+}

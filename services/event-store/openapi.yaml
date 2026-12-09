@@ -1,0 +1,273 @@
+openapi: 3.1.0
+info:
+  title: secAnoD Event Store API
+  version: 1.0.0-poc
+  description: POC REST contract for the secAnoD Event Store.
+servers:
+  - url: http://127.0.0.1:19120
+paths:
+  /v1/health:
+    get:
+      summary: Service and backend health
+      responses:
+        '200': {description: Healthy}
+        '503': {description: Backend unavailable}
+  /v1/alerts:
+    get:
+      summary: Search stored STIX rule alerts
+      parameters:
+        - {name: entity, in: query, schema: {type: string}, description: Match source or destination endpoint}
+        - {name: from, in: query, schema: {type: string, format: date-time}}
+        - {name: to, in: query, schema: {type: string, format: date-time}}
+        - {name: rule, in: query, schema: {type: string}}
+        - {name: priority, in: query, schema: {type: string, enum: [critical, high, medium, low]}}
+        - {name: uc, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: "Alert list as {items, count}"}
+  /v1/alerts/{alertId}:
+    get:
+      summary: Fetch one alert by STIX bundle id
+      parameters:
+        - {name: alertId, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Alert}
+        '404': {description: Unknown alert}
+  /v1/related/{alertId}:
+    get:
+      summary: Alerts sharing an endpoint with the source alert within a time window
+      parameters:
+        - {name: alertId, in: path, required: true, schema: {type: string}}
+        - {name: window, in: query, required: true, schema: {type: integer, minimum: 1}, description: Half-window in seconds}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 100}, description: Maximum number of newest matching alerts returned}
+      responses:
+        '200': {description: "Related alert list as {items, count, total, truncated}; count is the returned rows, total the matching rows before the cap"}
+        '404': {description: Unknown source alert}
+  /v1/detections:
+    get:
+      summary: Search stored O5/O6/O7 detections
+      parameters:
+        - {name: entity, in: query, schema: {type: string}}
+        - {name: from, in: query, schema: {type: string, format: date-time}}
+        - {name: to, in: query, schema: {type: string, format: date-time}}
+        - {name: label, in: query, schema: {type: string}}
+        - {name: uc, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: "Detection list as {items, count}"}
+  /v1/feedback:
+    post:
+      summary: Store operator false-positive or false-negative feedback
+      description: Accepts the documented AlertFeedbackSubmitted envelope. Writes are idempotent by payload feedbackId.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackEnvelope'
+      responses:
+        '200': {description: "Feedback accepted or already present as {feedbackId, written, duplicate}"}
+        '422': {description: Invalid feedback envelope or false-positive reference to an unknown alert}
+  /v1/rules/{ruleId}/feedback:
+    get:
+      summary: Per-rule feedback counts and latest feedback items
+      parameters:
+        - {name: ruleId, in: path, required: true, schema: {type: string}}
+        - {name: uc, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 5}, description: Maximum number of latest items returned}
+      responses:
+        '200': {description: "Feedback summary as {ruleId, counts, items, count}"}
+        '422': {description: Invalid limit}
+  /v1/exports/training:
+    post:
+      summary: Export feedback-labelled training samples as one Parquet file
+      description: Implements the documented R&D training export. Rows carry the training_samples fields plus prompt/response projections for the llm-finetune consumer. Rows tagged sensitive are never exported.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrainingExportRequest'
+      responses:
+        '200':
+          description: Parquet training extract. X-SecAnoD-Dataset-Version and X-SecAnoD-Row-Count describe the file; Content-Disposition supplies a .parquet filename.
+          content:
+            application/vnd.apache.parquet:
+              schema: {type: string, format: binary}
+        '422': {description: Invalid export request}
+  /v1/stats:
+    get:
+      summary: Alert counts by time bucket and selected dimensions
+      parameters:
+        - {name: bucket, in: query, schema: {type: string, enum: [minute, hour, day], default: hour}}
+        - {name: group, in: query, schema: {type: string, default: 'rule,priority'}, description: Comma-separated rule, priority, uc}
+        - {name: from, in: query, schema: {type: string, format: date-time}}
+        - {name: to, in: query, schema: {type: string, format: date-time}}
+        - {name: uc, in: query, schema: {type: string}}
+      responses:
+        '200': {description: "Stats rows as {items, count}"}
+        '422': {description: Invalid bucket or group}
+  /v1/baselines/{entity}/{signal}:
+    get:
+      summary: Latest stored baseline lifecycle version for an entity and signal
+      description: Returns the newest matching append-only baseline version. Filters select a UC, an exact version or one lifecycle status. When uc is omitted the store uses its configured default UC, matching write semantics.
+      parameters:
+        - {name: entity, in: path, required: true, schema: {type: string}}
+        - {name: signal, in: path, required: true, schema: {type: string}}
+        - {name: uc, in: query, schema: {type: string}}
+        - {name: version, in: query, schema: {type: integer, minimum: 1}}
+        - {name: status, in: query, schema: {type: string, enum: [training, active, retired]}}
+      responses:
+        '200':
+          description: Baseline
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Baseline'
+        '404': {description: No matching baseline}
+    put:
+      summary: Append a baseline lifecycle version for an entity and signal
+      description: Writes are append-only. If version is omitted the store allocates the latest historical version number plus one; explicit versions must increase. If rareEvents is omitted, the highest-version lineage row is the only carry-forward source; if no lineage row exists or that row is retention-expired the set is empty, if that row is unexpired public/internal its set is carried forward, and if it is unexpired sensitive or unrecognized-class the write is rejected instead of copying hidden data. Providing rareEvents explicitly replaces the set and is not blocked by hidden or expired prior lineage.
+      parameters:
+        - {name: entity, in: path, required: true, schema: {type: string}}
+        - {name: signal, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BaselineWriteRequest'
+      responses:
+        '200': {description: "Write result as {entity, signal, version, status, written}"}
+        '422': {description: Invalid lifecycle payload, non-increasing explicit version, or omitted rareEvents with sensitive or unrecognized-class lineage}
+  /v1/windows/{entity}:
+    get:
+      summary: Latest stored window per signal for an entity
+      parameters:
+        - {name: entity, in: path, required: true, schema: {type: string}}
+        - {name: uc, in: query, schema: {type: string}}
+      responses:
+        '200': {description: "Windows as {entity, items, count}"}
+    put:
+      summary: Write or replace window snapshots for an entity
+      parameters:
+        - {name: entity, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WindowWriteRequest'
+      responses:
+        '200': {description: Number of window snapshots written}
+components:
+  schemas:
+    TrainingExportRequest:
+      type: object
+      properties:
+        datasetVersion:
+          type: string
+          default: feedback-v1
+          pattern: '^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$'
+          description: Version label stamped into every row and Parquet metadata
+        uc: {type: string, description: Optional use-case filter}
+        from: {type: string, format: date-time, description: Optional inclusive feedback submission lower bound}
+        to: {type: string, format: date-time, description: Optional inclusive feedback submission upper bound}
+        limit: {type: integer, minimum: 1, description: Optional maximum number of feedback-derived samples}
+    FeedbackEnvelope:
+      type: object
+      required: [eventId, eventType, eventSource, timestamp, specVersion, payload]
+      properties:
+        eventId: {type: string}
+        eventType: {type: string, enum: [AlertFeedbackSubmitted]}
+        eventSource: {type: string}
+        timestamp: {type: string, format: date-time}
+        specVersion: {type: string}
+        payload:
+          $ref: '#/components/schemas/FeedbackPayload'
+    FeedbackPayload:
+      type: object
+      required: [feedbackId, uc, type]
+      properties:
+        feedbackId: {type: string}
+        uc: {type: string}
+        type: {type: string, enum: [false_positive, false_negative]}
+        alertId: {type: string, description: Required for false_positive; the referenced stored alert supplies ruleId}
+        window:
+          type: object
+          description: Required for false_negative
+          properties:
+            start: {type: string, format: date-time}
+            end: {type: string, format: date-time}
+        entity: {description: Required for false_negative; an entity object or scalar}
+        expected:
+          type: object
+          description: False-negative expectation; ruleId or mitre is required. ruleId also groups the feedback summary
+          properties:
+            ruleId: {type: string}
+            mitre: {type: string}
+        reason: {type: string, description: Required for false_positive}
+        evidenceRef: {type: string, description: Required for false_negative}
+        operator: {type: string}
+        dataClass: {type: string, enum: [public, internal, sensitive]}
+    FeedbackItem:
+      type: object
+      properties:
+        feedbackId: {type: string}
+        timestamp: {type: string, format: date-time}
+        type: {type: string, enum: [false_positive, false_negative]}
+        alertId: {type: string, nullable: true}
+        ruleId: {type: string, nullable: true}
+        uc: {type: string}
+        dataClass: {type: string}
+        reason: {type: string, nullable: true}
+        evidenceRef: {type: string, nullable: true}
+        payload: {type: object}
+    BaselineWriteRequest:
+      type: object
+      required: [status, versionTime, parameters]
+      properties:
+        uc: {type: string}
+        dataClass: {type: string, enum: [public, internal, sensitive]}
+        version: {type: integer, minimum: 1, description: Optional explicit append-only version; must be greater than the latest stored version}
+        status: {type: string, enum: [training, active, retired]}
+        versionTime: {type: string, format: date-time}
+        parameters:
+          type: object
+          description: Engine baseline parameters. parameters.lifecycle.initialTrainingPeriodSeconds is required and must be positive.
+        rareEvents:
+          type: array
+          description: Rare-but-legitimate event set. Omitting it uses only the highest-version lineage row; missing or retention-expired lineage contributes an empty set, unexpired public/internal lineage carries its set forward, and unexpired sensitive or unrecognized-class lineage rejects the write. Providing it replaces the set for this version, even after hidden or expired lineage.
+          items: {type: object}
+    Baseline:
+      type: object
+      properties:
+        entity: {type: string}
+        signal: {type: string}
+        uc: {type: string}
+        dataClass: {type: string}
+        version: {type: integer}
+        status: {type: string, enum: [training, active, retired]}
+        versionTime: {type: string, format: date-time}
+        parameters: {type: object}
+        rareEvents:
+          type: array
+          items: {type: object}
+    WindowWriteRequest:
+      type: object
+      required: [windows]
+      properties:
+        uc: {type: string}
+        dataClass: {type: string, enum: [public, internal, sensitive]}
+        windows:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [signal, windowStart, windowEnd, features]
+            properties:
+              signal: {type: string}
+              windowStart: {type: string, format: date-time}
+              windowEnd: {type: string, format: date-time}
+              features: {type: object}
+              eventId: {type: string}

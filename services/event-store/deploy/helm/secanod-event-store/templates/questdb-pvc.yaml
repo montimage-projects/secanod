@@ -1,0 +1,20 @@
+{{- if .Values.questdb.persistence.enabled -}}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "secanod-event-store.questdbName" . }}
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    {{- include "secanod-event-store.labels" . | nindent 4 }}
+    app.kubernetes.io/component: questdb
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- if .Values.questdb.persistence.storageClass }}
+  storageClassName: {{ .Values.questdb.persistence.storageClass | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.questdb.persistence.size }}
+{{- end }}

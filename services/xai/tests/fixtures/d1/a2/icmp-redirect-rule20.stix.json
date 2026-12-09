@@ -1,0 +1,151 @@
+{
+  "type": "bundle",
+  "id": "bundle--c3cb5e47-4655-42ca-a189-6a040a3d846a",
+  "objects": [
+    {
+      "type": "identity",
+      "spec_version": "2.1",
+      "id": "identity--367ac3c6-0c48-4d93-a129-50b3ba3617de",
+      "created": "1970-01-01T00:00:00.000Z",
+      "modified": "1970-01-01T00:00:00.000Z",
+      "name": "MMT-Probe 0",
+      "identity_class": "system",
+      "extensions": {
+        "x-probe-id-ext": {
+          "extension_type": "property-extension",
+          "probe-id": 0,
+          "input-source": "synthetic-a2.pcap"
+        }
+      }
+    },
+    {
+      "type": "observed-data",
+      "spec_version": "2.1",
+      "id": "observed-data--8cc8f750-2d35-46a5-aa96-2123cf7f9fb1",
+      "created": "2023-11-14T22:15:13.500Z",
+      "modified": "2023-11-14T22:15:13.500Z",
+      "first_observed": "2023-11-14T22:15:13.500000Z",
+      "last_observed": "2023-11-14T22:15:13.500000Z",
+      "number_observed": 1,
+      "object_refs": [
+        "ipv4-addr--7dd44d27-f473-5ba9-b12b-0d3a61bbed2e",
+        "ipv4-addr--34513863-b5ff-585d-a262-a952b9c7bf8f",
+        "x-attack-type--91502c08-e83c-4ae8-b6f9-f2075fac28b1"
+      ],
+      "created_by_ref": "identity--367ac3c6-0c48-4d93-a129-50b3ba3617de",
+      "extensions": {
+        "x-observed-data-ext": {
+          "extension_type": "property-extension",
+          "description": "4 consecutive ICMP redirect packets. Possibly ICMP redirect flood.",
+          "event_trace": [
+            {
+              "timestamp": 1700000110.0,
+              "description": "Context: ICMP redirect",
+              "attributes": [
+                [
+                  "icmp.type",
+                  5
+                ],
+                [
+                  "ip.src",
+                  "10.0.0.1"
+                ],
+                [
+                  "ip.dst",
+                  "10.0.0.21"
+                ]
+              ]
+            },
+            {
+              "timestamp": 1700000111.0,
+              "description": "Trigger: consecutive ICMP redirect packet 2",
+              "attributes": [
+                [
+                  "icmp.type",
+                  5
+                ],
+                [
+                  "ip.src",
+                  "10.0.0.1"
+                ],
+                [
+                  "ip.dst",
+                  "10.0.0.21"
+                ]
+              ]
+            },
+            {
+              "timestamp": 1700000112.0,
+              "description": "Trigger: consecutive ICMP redirect packet 3",
+              "attributes": [
+                [
+                  "icmp.type",
+                  5
+                ],
+                [
+                  "ip.src",
+                  "10.0.0.1"
+                ],
+                [
+                  "ip.dst",
+                  "10.0.0.21"
+                ]
+              ]
+            },
+            {
+              "timestamp": 1700000113.0,
+              "description": "Trigger: consecutive ICMP redirect packet 4",
+              "attributes": [
+                [
+                  "icmp.type",
+                  5
+                ],
+                [
+                  "ip.src",
+                  "10.0.0.1"
+                ],
+                [
+                  "ip.dst",
+                  "10.0.0.21"
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "ipv4-addr",
+      "spec_version": "2.1",
+      "id": "ipv4-addr--7dd44d27-f473-5ba9-b12b-0d3a61bbed2e",
+      "value": "10.0.0.1"
+    },
+    {
+      "type": "ipv4-addr",
+      "spec_version": "2.1",
+      "id": "ipv4-addr--34513863-b5ff-585d-a262-a952b9c7bf8f",
+      "value": "10.0.0.21"
+    },
+    {
+      "type": "x-attack-type",
+      "id": "x-attack-type--91502c08-e83c-4ae8-b6f9-f2075fac28b1",
+      "name": "4 consecutive ICMP redirect packets. Possibly ICMP redirect flood.",
+      "created": "2023-11-14T22:15:13.500Z",
+      "modified": "2023-11-14T22:15:13.500Z",
+      "extensions": {
+        "x-attack-type-ext": {
+          "extension_type": "new-sdo",
+          "priority": "high",
+          "verdict": "detected",
+          "rule_type": "attack"
+        }
+      },
+      "external_references": [
+        {
+          "source_name": "mmt-security",
+          "external_id": "20"
+        }
+      ]
+    }
+  ]
+}

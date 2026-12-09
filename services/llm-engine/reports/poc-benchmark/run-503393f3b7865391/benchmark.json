@@ -1,0 +1,67 @@
+{
+  "correlated_gate": {
+    "f1": 0.71,
+    "fn": 331,
+    "fp": 17,
+    "precision": 0.9616252821670429,
+    "recall": 0.5627476882430648,
+    "tn": 237,
+    "tp": 426
+  },
+  "dataset": "secanod-ocpp-golden-v0",
+  "detections": 443,
+  "false_positive_reduction": {
+    "correlated_gate_fp": 17,
+    "t1_union_fp": 57
+  },
+  "per_label_windows": {
+    "cyberattack_ocpp16_doc_idtag": {
+      "detected": 257,
+      "windows": 259
+    },
+    "cyberattack_ocpp16_dos_flooding_heartbeat": {
+      "detected": 104,
+      "windows": 104
+    },
+    "cyberattack_ocpp16_fdi_chargingprofile": {
+      "detected": 65,
+      "windows": 259
+    },
+    "cyberattack_ocpp16_unauthorized_access": {
+      "detected": 0,
+      "windows": 135
+    },
+    "normal": {
+      "detected": 17,
+      "windows": 254
+    }
+  },
+  "rule230_fixture_baseline": {
+    "f1": 0.16707021791767554,
+    "fn": 688,
+    "fp": 0,
+    "note": "approximation on aggregated OCPPFlowMeter rows, not a PCAP replay",
+    "precision": 1.0,
+    "recall": 0.09114927344782034,
+    "tn": 254,
+    "tp": 69
+  },
+  "run_id": "run-503393f3b7865391",
+  "schema_validated": true,
+  "t1_union": {
+    "f1": 0.9088471849865951,
+    "fn": 79,
+    "fp": 57,
+    "precision": 0.9224489795918367,
+    "recall": 0.8956406869220608,
+    "tn": 197,
+    "tp": 678
+  },
+  "t2_latency": {
+    "calls": 443,
+    "max_ms": 0.0031199961085803807,
+    "mean_ms": 0.0008764289399402944
+  },
+  "uc": "UC5",
+  "windows": 1011
+}

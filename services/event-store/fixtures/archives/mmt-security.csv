@@ -1,0 +1,3 @@
+10,3,"/data/input/public-test.pcap",1433750918.966254,69,"detected","attack","Synthetic double compression",{"event_1":{"timestamp":1433750918.966254,"counter":259,"attributes":[["ip.src","192.0.2.10"],["ip.dst","192.0.2.200"],["ip.packet_count",213]]},"event_2":{"timestamp":1433750918.966254,"counter":259,"attributes":[["tcp.p_payload","HTTP/1.1 200 OK..Date: Mon, 08 Jun 2015"]]}}
+10,3,"/data/input/public-test.pcap",1433750919.017218,27,"detected","attack","Synthetic UDP scan",{"event_1":{"timestamp":1433750919.017218,"counter":342,"attributes":[["ip.src","198.51.100.10"],["ip.dst","192.0.2.200"],["udp.packet_count",4]]}}
+100,3,"not-a-security-report",1433750919.1,0

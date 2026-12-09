@@ -1,0 +1,20 @@
+{{- if ne .Values.redpanda.service.type "ClusterIP" -}}
+{{- fail "redpanda.service.type must be ClusterIP; this POC chart does not expose brokers outside the cluster" -}}
+{{- end -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "secanod-event-store.redpandaName" . }}
+  labels:
+    {{- include "secanod-event-store.labels" . | nindent 4 }}
+    app.kubernetes.io/component: redpanda
+spec:
+  type: {{ .Values.redpanda.service.type }}
+  ports:
+    - name: kafka
+      port: {{ .Values.redpanda.service.port }}
+      targetPort: kafka
+      protocol: TCP
+  selector:
+    {{- include "secanod-event-store.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: redpanda

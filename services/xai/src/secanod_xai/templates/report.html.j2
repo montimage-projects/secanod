@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>secAnoD XAI report {{ payload.reportId }}</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; line-height: 1.45; }
+    dl, table { margin-top: 1rem; }
+    dt { font-weight: 700; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ccc; padding: .4rem; text-align: left; vertical-align: top; }
+    th { background: #f4f4f4; }
+    code { overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <h1>secAnoD XAI report</h1>
+  <dl>
+    <dt>Report</dt><dd><code>{{ payload.reportId }}</code></dd>
+    <dt>Alert</dt><dd><code>{{ payload.alertRef }}</code></dd>
+    <dt>Use case</dt><dd>{{ payload.uc }}</dd>
+    <dt>Mode</dt><dd>{{ payload.mode }}</dd>
+    {% if payload.fallbackReason %}<dt>Fallback</dt><dd>{{ payload.fallbackReason }}</dd>{% endif %}
+  </dl>
+
+  <h2>Explanation</h2>
+  {% if payload.elements.what is defined %}<h3>What is anomalous</h3><p>{{ payload.elements.what }}</p>{% endif %}
+  {% if payload.elements.whyItMatters is defined %}<h3>Why it matters</h3><p>{{ payload.elements.whyItMatters }}</p>{% endif %}
+  {% if payload.elements.signals is defined %}
+    <h3>Key contributing signals</h3>
+    <ul>{% for signal in payload.elements.signals %}<li><strong>{{ signal.name }}</strong> ({{ signal.evidenceId }}): {{ signal.summary }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if payload.elements.relatedAlerts is defined %}
+    <h3>Related alerts</h3>
+    {% if payload.elements.relatedAlerts %}<ul>{% for item in payload.elements.relatedAlerts %}<li><code>{{ item }}</code></li>{% endfor %}</ul>{% else %}<p>No related alerts in memory or the configured Event Store history.</p>{% endif %}
+  {% endif %}
+  {% if payload.elements.nextStep is defined %}
+    <h3>Suggested next step</h3>
+    <p>{{ payload.elements.nextStep.text }}</p>
+    {% if payload.elements.nextStep.playbookRef %}<p>Playbook: <code>{{ payload.elements.nextStep.playbookRef }}</code></p>{% else %}<p>Playbook reference: none ({{ payload.elements.nextStep.reasonIfNone }})</p>{% endif %}
+  {% endif %}
+
+  <h2>Root cause</h2>
+  <p><strong>{{ payload.rootCause.label }}</strong>: {{ payload.rootCause.summary }}</p>
+  <p>Method: {{ payload.rootCause.method }}; evidence: {{ payload.rootCause.event }}</p>
+
+  <h2>Evidence</h2>
+  <table>
+    <thead><tr><th>Id</th><th>Type</th><th>Summary</th><th>Reference</th></tr></thead>
+    <tbody>{% for item in payload.evidence %}<tr><td>{{ item.id }}</td><td>{{ item.type }}</td><td>{{ item.summary }}</td><td><code>{{ item.ref }}</code></td></tr>{% endfor %}</tbody>
+  </table>
+</body>
+</html>

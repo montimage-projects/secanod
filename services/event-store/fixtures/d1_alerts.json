@@ -1,0 +1,467 @@
+[
+  {
+    "eventId": "ef721547-d080-4587-822f-7ccc465e8e42",
+    "eventType": "MmtSecurityAlert",
+    "eventSource": "secanod.mmt-probe.fixture",
+    "timestamp": "2027-01-10T10:00:00.000Z",
+    "specVersion": "1.0",
+    "payload": {
+      "type": "bundle",
+      "id": "bundle--600bcf72-5299-497e-911d-61a220d02e7f",
+      "objects": [
+        {
+          "type": "identity",
+          "spec_version": "2.1",
+          "id": "identity--ff59df27-e31f-4f75-a79d-d87931566225",
+          "created": "1970-01-01T00:00:00.000Z",
+          "modified": "1970-01-01T00:00:00.000Z",
+          "name": "MMT-Probe synthetic fixture",
+          "identity_class": "system",
+          "extensions": {
+            "x-probe-id-ext": {
+              "extension_type": "property-extension",
+              "probe-id": 1,
+              "input-source": "synthetic-d1-a1-a4.pcap"
+            }
+          }
+        },
+        {
+          "type": "observed-data",
+          "spec_version": "2.1",
+          "id": "observed-data--633fb564-1e53-4c21-b2f7-92934bcd766f",
+          "created": "2027-01-10T10:00:00.000Z",
+          "modified": "2027-01-10T10:00:00.000Z",
+          "first_observed": "2027-01-10T10:00:00.000Z",
+          "last_observed": "2027-01-10T10:00:00.000Z",
+          "number_observed": 1,
+          "object_refs": [
+            "ipv4-addr--a28efa0e-926b-49d6-bcd6-38feadeab279",
+            "ipv4-addr--c094b354-1252-4e63-9508-8f54ec614664",
+            "x-attack-type--c8d20344-2fee-4194-906c-b3b329ccc1c1"
+          ],
+          "created_by_ref": "identity--ff59df27-e31f-4f75-a79d-d87931566225",
+          "extensions": {
+            "x-observed-data-ext": {
+              "extension_type": "property-extension",
+              "description": "IPv4 address conflict detection (RFC5227). Possible ARP poisoning."
+            }
+          }
+        },
+        {
+          "type": "ipv4-addr",
+          "spec_version": "2.1",
+          "id": "ipv4-addr--a28efa0e-926b-49d6-bcd6-38feadeab279",
+          "value": "192.0.2.10"
+        },
+        {
+          "type": "ipv4-addr",
+          "spec_version": "2.1",
+          "id": "ipv4-addr--c094b354-1252-4e63-9508-8f54ec614664",
+          "value": "192.0.2.20"
+        },
+        {
+          "type": "x-attack-type",
+          "id": "x-attack-type--c8d20344-2fee-4194-906c-b3b329ccc1c1",
+          "name": "IPv4 address conflict detection (RFC5227). Possible ARP poisoning.",
+          "created": "2027-01-10T10:00:00.000Z",
+          "modified": "2027-01-10T10:00:00.000Z",
+          "extensions": {
+            "x-attack-type-ext": {
+              "extension_type": "new-sdo",
+              "priority": "high",
+              "verdict": "detected",
+              "rule_type": "attack"
+            }
+          },
+          "external_references": [
+            {
+              "source_name": "mmt-security",
+              "external_id": "4"
+            }
+          ]
+        },
+        {
+          "type": "x-mmt-session",
+          "id": "x-mmt-session--600bcf72-5299-497e-911d-61a220d02e7f",
+          "client": "192.0.2.10",
+          "server": "192.0.2.20",
+          "cport": 41000,
+          "sport": 80
+        }
+      ]
+    },
+    "fixtureScenario": "A1"
+  },
+  {
+    "eventId": "b6a2b1ec-8e8d-4f14-b98d-edec5acf4423",
+    "eventType": "MmtSecurityAlert",
+    "eventSource": "secanod.mmt-probe.fixture",
+    "timestamp": "2027-01-10T10:00:20.000Z",
+    "specVersion": "1.0",
+    "payload": {
+      "type": "bundle",
+      "id": "bundle--10e82d0d-a88b-4f0c-beff-fe4a39cf84ff",
+      "objects": [
+        {
+          "type": "identity",
+          "spec_version": "2.1",
+          "id": "identity--a1adb968-9fa8-44a2-9521-b3168c302810",
+          "created": "1970-01-01T00:00:00.000Z",
+          "modified": "1970-01-01T00:00:00.000Z",
+          "name": "MMT-Probe synthetic fixture",
+          "identity_class": "system",
+          "extensions": {
+            "x-probe-id-ext": {
+              "extension_type": "property-extension",
+              "probe-id": 1,
+              "input-source": "synthetic-d1-a1-a4.pcap"
+            }
+          }
+        },
+        {
+          "type": "observed-data",
+          "spec_version": "2.1",
+          "id": "observed-data--3a6494c3-4afd-43a0-a422-5a09c2b5e327",
+          "created": "2027-01-10T10:00:20.000Z",
+          "modified": "2027-01-10T10:00:20.000Z",
+          "first_observed": "2027-01-10T10:00:20.000Z",
+          "last_observed": "2027-01-10T10:00:20.000Z",
+          "number_observed": 1,
+          "object_refs": [
+            "ipv4-addr--7e0d1042-c077-4e81-b1bb-a6104a99cd91",
+            "ipv4-addr--9488f005-86a7-41a0-9f79-2361af3509f5",
+            "x-attack-type--4627e7ef-e16c-4551-a342-f52185e6f53d"
+          ],
+          "created_by_ref": "identity--a1adb968-9fa8-44a2-9521-b3168c302810",
+          "extensions": {
+            "x-observed-data-ext": {
+              "extension_type": "property-extension",
+              "description": "ICMP redirect detection. Possible man-in-the-middle."
+            }
+          }
+        },
+        {
+          "type": "ipv4-addr",
+          "spec_version": "2.1",
+          "id": "ipv4-addr--7e0d1042-c077-4e81-b1bb-a6104a99cd91",
+          "value": "192.0.2.10"
+        },
+        {
+          "type": "ipv4-addr",
+          "spec_version": "2.1",
+          "id": "ipv4-addr--9488f005-86a7-41a0-9f79-2361af3509f5",
+          "value": "192.0.2.20"
+        },
+        {
+          "type": "x-attack-type",
+          "id": "x-attack-type--4627e7ef-e16c-4551-a342-f52185e6f53d",
+          "name": "ICMP redirect detection. Possible man-in-the-middle.",
+          "created": "2027-01-10T10:00:20.000Z",
+          "modified": "2027-01-10T10:00:20.000Z",
+          "extensions": {
+            "x-attack-type-ext": {
+              "extension_type": "new-sdo",
+              "priority": "high",
+              "verdict": "detected",
+              "rule_type": "attack"
+            }
+          },
+          "external_references": [
+            {
+              "source_name": "mmt-security",
+              "external_id": "5"
+            }
+          ]
+        },
+        {
+          "type": "x-mmt-session",
+          "id": "x-mmt-session--10e82d0d-a88b-4f0c-beff-fe4a39cf84ff",
+          "client": "192.0.2.10",
+          "server": "192.0.2.20",
+          "cport": 41000,
+          "sport": 80
+        }
+      ]
+    },
+    "fixtureScenario": "A1"
+  },
+  {
+    "eventId": "586d5728-2495-4f86-aebe-326d04a14118",
+    "eventType": "MmtSecurityAlert",
+    "eventSource": "secanod.mmt-probe.fixture",
+    "timestamp": "2027-01-10T10:00:40.000Z",
+    "specVersion": "1.0",
+    "payload": {
+      "type": "bundle",
+      "id": "bundle--49fa60ae-4d71-4379-bd54-f2104be4ed29",
+      "objects": [
+        {
+          "type": "identity",
+          "spec_version": "2.1",
+          "id": "identity--12c0712f-6e08-4340-be3f-db9d61e4cc68",
+          "created": "1970-01-01T00:00:00.000Z",
+          "modified": "1970-01-01T00:00:00.000Z",
+          "name": "MMT-Probe synthetic fixture",
+          "identity_class": "system",
+          "extensions": {
+            "x-probe-id-ext": {
+              "extension_type": "property-extension",
+              "probe-id": 1,
+              "input-source": "synthetic-d1-a1-a4.pcap"
+            }
+          }
+        },
+        {
+          "type": "observed-data",
+          "spec_version": "2.1",
+          "id": "observed-data--d0cfb9cd-87c4-49fb-b63b-d33bac080470",
+          "created": "2027-01-10T10:00:40.000Z",
+          "modified": "2027-01-10T10:00:40.000Z",
+          "first_observed": "2027-01-10T10:00:40.000Z",
+          "last_observed": "2027-01-10T10:00:40.000Z",
+          "number_observed": 1,
+          "object_refs": [
+            "ipv4-addr--5e16bfcd-357d-4375-89a0-7bb413db9c8f",
+            "ipv4-addr--20de689a-0738-43c1-b40d-71f68479a6d9",
+            "x-attack-type--9d19596e-54f6-49c0-8080-883427231605"
+          ],
+          "created_by_ref": "identity--12c0712f-6e08-4340-be3f-db9d61e4cc68",
+          "extensions": {
+            "x-observed-data-ext": {
+              "extension_type": "property-extension",
+              "description": "Protocol manipulation after traffic redirection."
+            }
+          }
+        },
+        {
+          "type": "ipv4-addr",
+          "spec_version": "2.1",
+          "id": "ipv4-addr--5e16bfcd-357d-4375-89a0-7bb413db9c8f",
+          "value": "192.0.2.10"
+        },
+        {
+          "type": "ipv4-addr",
+          "spec_version": "2.1",
+          "id": "ipv4-addr--20de689a-0738-43c1-b40d-71f68479a6d9",
+          "value": "192.0.2.20"
+        },
+        {
+          "type": "x-attack-type",
+          "id": "x-attack-type--9d19596e-54f6-49c0-8080-883427231605",
+          "name": "Protocol manipulation after traffic redirection.",
+          "created": "2027-01-10T10:00:40.000Z",
+          "modified": "2027-01-10T10:00:40.000Z",
+          "extensions": {
+            "x-attack-type-ext": {
+              "extension_type": "new-sdo",
+              "priority": "high",
+              "verdict": "detected",
+              "rule_type": "attack"
+            }
+          },
+          "external_references": [
+            {
+              "source_name": "mmt-security",
+              "external_id": "44"
+            }
+          ]
+        },
+        {
+          "type": "x-mmt-session",
+          "id": "x-mmt-session--49fa60ae-4d71-4379-bd54-f2104be4ed29",
+          "client": "192.0.2.10",
+          "server": "192.0.2.20",
+          "cport": 41000,
+          "sport": 80
+        }
+      ]
+    },
+    "fixtureScenario": "A1"
+  },
+  {
+    "eventId": "3f078f72-3ec9-473e-8000-dec69526a84a",
+    "eventType": "MmtSecurityAlert",
+    "eventSource": "secanod.mmt-probe.fixture",
+    "timestamp": "2027-01-10T10:02:00.000Z",
+    "specVersion": "1.0",
+    "payload": {
+      "type": "bundle",
+      "id": "bundle--8e412c6b-0d54-4a6a-9837-d268d2de3355",
+      "objects": [
+        {
+          "type": "identity",
+          "spec_version": "2.1",
+          "id": "identity--81e0f570-af00-4cba-b6be-d5573212466e",
+          "created": "1970-01-01T00:00:00.000Z",
+          "modified": "1970-01-01T00:00:00.000Z",
+          "name": "MMT-Probe synthetic fixture",
+          "identity_class": "system",
+          "extensions": {
+            "x-probe-id-ext": {
+              "extension_type": "property-extension",
+              "probe-id": 1,
+              "input-source": "synthetic-d1-a1-a4.pcap"
+            }
+          }
+        },
+        {
+          "type": "observed-data",
+          "spec_version": "2.1",
+          "id": "observed-data--925382a1-1cd3-41b2-98e2-627b0a680438",
+          "created": "2027-01-10T10:02:00.000Z",
+          "modified": "2027-01-10T10:02:00.000Z",
+          "first_observed": "2027-01-10T10:02:00.000Z",
+          "last_observed": "2027-01-10T10:02:00.000Z",
+          "number_observed": 1,
+          "object_refs": [
+            "ipv4-addr--13a54d59-ad88-4571-9af6-9e20a663a198",
+            "ipv4-addr--595d4d0a-fe8f-4840-af57-a8da7b7d857a",
+            "x-attack-type--5ffb97bb-31fc-4a90-92e1-909c5dfec211"
+          ],
+          "created_by_ref": "identity--81e0f570-af00-4cba-b6be-d5573212466e",
+          "extensions": {
+            "x-observed-data-ext": {
+              "extension_type": "property-extension",
+              "description": "OCPP Heartbeat flood."
+            }
+          }
+        },
+        {
+          "type": "ipv4-addr",
+          "spec_version": "2.1",
+          "id": "ipv4-addr--13a54d59-ad88-4571-9af6-9e20a663a198",
+          "value": "198.51.100.10"
+        },
+        {
+          "type": "ipv4-addr",
+          "spec_version": "2.1",
+          "id": "ipv4-addr--595d4d0a-fe8f-4840-af57-a8da7b7d857a",
+          "value": "198.51.100.20"
+        },
+        {
+          "type": "x-attack-type",
+          "id": "x-attack-type--5ffb97bb-31fc-4a90-92e1-909c5dfec211",
+          "name": "OCPP Heartbeat flood.",
+          "created": "2027-01-10T10:02:00.000Z",
+          "modified": "2027-01-10T10:02:00.000Z",
+          "extensions": {
+            "x-attack-type-ext": {
+              "extension_type": "new-sdo",
+              "priority": "high",
+              "verdict": "detected",
+              "rule_type": "attack"
+            }
+          },
+          "external_references": [
+            {
+              "source_name": "mmt-security",
+              "external_id": "230"
+            }
+          ]
+        },
+        {
+          "type": "x-mmt-session",
+          "id": "x-mmt-session--8e412c6b-0d54-4a6a-9837-d268d2de3355",
+          "client": "198.51.100.10",
+          "server": "198.51.100.20",
+          "cport": 42000,
+          "sport": 38412
+        }
+      ]
+    },
+    "fixtureScenario": "A3"
+  },
+  {
+    "eventId": "1d6d2088-4c07-4acf-8384-ee82731b573f",
+    "eventType": "MmtSecurityAlert",
+    "eventSource": "secanod.mmt-probe.fixture",
+    "timestamp": "2027-01-10T10:03:00.000Z",
+    "specVersion": "1.0",
+    "payload": {
+      "type": "bundle",
+      "id": "bundle--187a38a3-9b54-4da8-9dc5-de402bf63d66",
+      "objects": [
+        {
+          "type": "identity",
+          "spec_version": "2.1",
+          "id": "identity--b54b06d5-6713-4ded-a313-ae69044e6684",
+          "created": "1970-01-01T00:00:00.000Z",
+          "modified": "1970-01-01T00:00:00.000Z",
+          "name": "MMT-Probe synthetic fixture",
+          "identity_class": "system",
+          "extensions": {
+            "x-probe-id-ext": {
+              "extension_type": "property-extension",
+              "probe-id": 1,
+              "input-source": "synthetic-d1-a1-a4.pcap"
+            }
+          }
+        },
+        {
+          "type": "observed-data",
+          "spec_version": "2.1",
+          "id": "observed-data--5aac2c09-1647-4355-8c2f-348aef11a90b",
+          "created": "2027-01-10T10:03:00.000Z",
+          "modified": "2027-01-10T10:03:00.000Z",
+          "first_observed": "2027-01-10T10:03:00.000Z",
+          "last_observed": "2027-01-10T10:03:00.000Z",
+          "number_observed": 1,
+          "object_refs": [
+            "ipv4-addr--6679c452-13bc-40c5-8863-e3355ff22f85",
+            "ipv4-addr--52686eb3-b180-47b6-b872-ecaa2330a99c",
+            "x-attack-type--6e9a8bc8-8a2b-449a-ac98-e7c1897bfc74"
+          ],
+          "created_by_ref": "identity--b54b06d5-6713-4ded-a313-ae69044e6684",
+          "extensions": {
+            "x-observed-data-ext": {
+              "extension_type": "property-extension",
+              "description": "Unauthorised access followed by connection flood."
+            }
+          }
+        },
+        {
+          "type": "ipv4-addr",
+          "spec_version": "2.1",
+          "id": "ipv4-addr--6679c452-13bc-40c5-8863-e3355ff22f85",
+          "value": "203.0.113.10"
+        },
+        {
+          "type": "ipv4-addr",
+          "spec_version": "2.1",
+          "id": "ipv4-addr--52686eb3-b180-47b6-b872-ecaa2330a99c",
+          "value": "198.51.100.20"
+        },
+        {
+          "type": "x-attack-type",
+          "id": "x-attack-type--6e9a8bc8-8a2b-449a-ac98-e7c1897bfc74",
+          "name": "Unauthorised access followed by connection flood.",
+          "created": "2027-01-10T10:03:00.000Z",
+          "modified": "2027-01-10T10:03:00.000Z",
+          "extensions": {
+            "x-attack-type-ext": {
+              "extension_type": "new-sdo",
+              "priority": "critical",
+              "verdict": "detected",
+              "rule_type": "attack"
+            }
+          },
+          "external_references": [
+            {
+              "source_name": "mmt-security",
+              "external_id": "231"
+            }
+          ]
+        },
+        {
+          "type": "x-mmt-session",
+          "id": "x-mmt-session--187a38a3-9b54-4da8-9dc5-de402bf63d66",
+          "client": "203.0.113.10",
+          "server": "198.51.100.20",
+          "cport": 43000,
+          "sport": 38412
+        }
+      ]
+    },
+    "fixtureScenario": "A4"
+  }
+]

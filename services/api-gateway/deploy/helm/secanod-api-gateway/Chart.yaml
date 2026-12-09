@@ -1,0 +1,6 @@
+apiVersion: v2
+name: secanod-api-gateway
+description: Helm chart for the secAnoD API Gateway POC
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

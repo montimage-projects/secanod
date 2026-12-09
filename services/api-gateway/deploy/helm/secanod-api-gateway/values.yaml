@@ -1,0 +1,75 @@
+replicaCount: 1
+
+image:
+  repository: secanod-api-gateway
+  tag: local
+  pullPolicy: IfNotPresent
+
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  name: ""
+  automountServiceAccountToken: false
+  annotations: {}
+
+service:
+  type: ClusterIP
+  port: 8000
+
+probes:
+  startup:
+    periodSeconds: 2
+    timeoutSeconds: 1
+    failureThreshold: 30
+  readiness:
+    periodSeconds: 10
+    timeoutSeconds: 2
+    failureThreshold: 3
+  liveness:
+    periodSeconds: 10
+    timeoutSeconds: 2
+    failureThreshold: 3
+
+config:
+  uc: UC5
+  kafka:
+    bootstrap: broker:9092
+    security: plaintext
+    client_id: secanod-api-gateway
+    group_id: secanod-api-gateway
+    tls_ca_file: null
+    tls_cert_file: null
+    tls_key_file: null
+  sources:
+    rule-alerts:
+      enabled: true
+      topic: secanod.int.rule-alerts
+    detections:
+      enabled: false
+      topic: secanod.int.detections
+  xai:
+    enabled: true
+    topic: secanod.int.xai
+    max_entries: 10000
+  output:
+    alerts_topic: "{uc}.SECANOD.alerts"
+    health_topic: "{uc}.SECANOD.health"
+  filters:
+    include_rules: []
+    exclude_rules: []
+    min_priority: low
+  priority_overrides: {}
+  event_store:
+    url: http://event-store:8000
+    timeout_seconds: 2.0
+  api:
+    read_only: true
+    feedback: false
+  health:
+    interval_seconds: 10
+  rule_set_id: null
+
+extraVolumes: []
+extraVolumeMounts: []

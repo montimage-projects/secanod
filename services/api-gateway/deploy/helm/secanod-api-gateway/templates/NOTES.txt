@@ -1,0 +1,5 @@
+secAnoD API Gateway release {{ .Release.Name }} installed.
+
+Service: {{ include "secanod-api-gateway.fullname" . }}:{{ .Values.service.port }} ({{ .Values.service.type }})
+
+The default image reference is local ({{ .Values.image.repository }}:{{ .Values.image.tag }}), and the default Kafka/Event Store endpoints are Kubernetes service names. Override the image and endpoints for real deployments.

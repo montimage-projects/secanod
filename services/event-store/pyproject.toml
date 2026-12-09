@@ -1,0 +1,49 @@
+[project]
+name = "secanod-event-store"
+version = "0.1.0"
+description = "secAnoD Event Store proof of concept"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+license = "Apache-2.0"
+dependencies = [
+    "fastapi==0.133.0",
+    "httpx==0.28.1",
+    "kafka-python-ng==2.2.3",
+    "pyarrow==24.0.0",
+    "pydantic==2.10.3",
+    "starlette>=1.3.1",
+    "uvicorn==0.32.1",
+]
+
+[project.scripts]
+secanod-event-store-api = "secanod_event_store.api:main"
+secanod-event-store-ingest = "secanod_event_store.ingest:main"
+secanod-event-store-replay = "secanod_event_store.replay:main"
+secanod-event-store-import = "secanod_event_store.archive_import:main"
+
+[dependency-groups]
+dev = [
+    "jsonschema==4.23.0",
+    "pre-commit==4.0.1",
+    "pytest==9.0.3",
+    "ruff==0.8.4",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["secanod_event_store"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]

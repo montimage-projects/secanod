@@ -1,0 +1,71 @@
+version: "0.1"
+rules:
+  "4":
+    description: "IPv4 address conflict detection (RFC5227). Possible ARP poisoning."
+    category: "arp-conflict"
+    meaning: "ARP replies claim the same IPv4 address with different MAC addresses after an ARP request."
+    typical_cause: "ARP cache poisoning for a man-in-the-middle position, or a duplicate-address misconfiguration."
+    mitre: [T1557.002]
+    cause_label: "mitm"
+    next_step: "Inspect ARP tables and switch-port history for the conflicting MAC addresses before blocking traffic."
+    source: "mmt-security rules/properties_all/4.arp.xml"
+  "5":
+    description: "IPv4 address conflict detection (RFC5227). Possible ARP poisoning."
+    category: "arp-conflict"
+    meaning: "Two ARP replies use different MAC addresses for the same source IPv4 address."
+    typical_cause: "ARP cache poisoning for a man-in-the-middle position, or a duplicate-address misconfiguration."
+    mitre: [T1557.002]
+    cause_label: "mitm"
+    next_step: "Inspect ARP tables and switch-port history for the conflicting MAC addresses before blocking traffic."
+    source: "mmt-security rules/properties_all/5.arp.xml"
+  "20":
+    description: "4 consecutive ICMP redirect packets. Possibly ICMP redirect flood."
+    category: "icmp-redirect-flood"
+    meaning: "A series of ICMP redirect messages is changing or attempting to change routing behaviour."
+    typical_cause: "ICMP redirect injection or a redirect flood; in the D1 MiTM scenario it is a side effect of the man-in-the-middle setup."
+    cause_label: "icmp-redirect"
+    next_step: "Validate the redirect source and the affected route before treating the alert as a volumetric flood."
+    source: "mmt-security rules/properties_all/20.icmp_flood.xml"
+  "44":
+    description: "Probable TCP ACK/Window scan (4 different attempts in a row on different ports)."
+    category: "tcp-ack-scan"
+    meaning: "One host probes several destination ports with TCP ACK packets."
+    typical_cause: "Port scanning or reconnaissance."
+    mitre: [T1046]
+    cause_label: "reconnaissance"
+    next_step: "Check whether the source is authorised to scan the destination and review the scanned services."
+    source: "mmt-security rules/properties_all/44.TCP_ACK_scan.xml"
+  "56":
+    description: "Probable SYN flooding attack (Half TCP handshake without TCP RST)"
+    category: "connection-flood"
+    meaning: "Repeated TCP connection setup attempts consume connection-tracking or service capacity."
+    typical_cause: "A SYN/connection flood; in the D1 unauthorised-access scenario, repeated rejected OCPP/WebSocket connection attempts produce the flood behaviour."
+    mitre: [T1498.001]
+    cause_label: "connection-flood"
+    next_step: "Check whether the connection attempts were rejected authentication or session-establishment attempts before applying rate limiting."
+    source: "mmt-security rules/properties_all/56.syn_flooding.xml"
+  "230":
+    description: "OCPP 1.6-J Heartbeat flooding: a charge point session sends more Heartbeat CALLs than the configured limit within the configured window"
+    category: "ocpp-heartbeat-flood"
+    meaning: "An OCPP charge-point session sends Heartbeat calls far more frequently than expected."
+    typical_cause: "Heartbeat flooding denial of service by malicious or misconfigured charge points."
+    mitre: [T1499]
+    cause_label: "heartbeat-flood"
+    next_step: "Identify the charge-point session and compare its Heartbeat interval with the central system configuration."
+    source: "mmt-security rules/properties_all/230.ocpp_heartbeat_flood.xml"
+  "231":
+    description: "OCPP 1.6-J SetChargingProfile with a charging limit above the site maximum"
+    category: "ocpp-charging-profile-manipulation"
+    meaning: "A SetChargingProfile message carries a charging limit above the configured site maximum."
+    typical_cause: "Charging-profile manipulation, potentially false data injection by a man in the middle."
+    cause_label: "charging-profile-manipulation"
+    next_step: "Compare the observed charging profile with the intended profile and investigate the path between the central system and charge point."
+    source: "mmt-security rules/properties_all/231.ocpp_charging_limit.xml"
+unknown:
+  description: "mmt-security rule without a catalogue entry"
+  category: "unknown"
+  meaning: "The rule metadata is not yet catalogued."
+  typical_cause: "Unknown; use the rule trace and correlated evidence."
+  cause_label: "unknown"
+  next_step: "Review the rule trace and add a catalogue entry for this rule."
+  source: "fallback"

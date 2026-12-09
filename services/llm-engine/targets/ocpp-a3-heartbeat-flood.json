@@ -1,0 +1,15 @@
+{
+  "uc": "UC5",
+  "attack": "OCPP Heartbeat flooding DoS",
+  "dataset_attack": "A3",
+  "protocol": "OCPP_EXAMPLE",
+  "description": "A charge point session floods the central system with Heartbeat CALLs.",
+  "action": "Heartbeat",
+  "message_type_id": 2,
+  "reference_rule": {
+    "id": 230,
+    "source": "Montimage/mmt-security pull request 25, rules/properties_all/230.ocpp_heartbeat_flood.xml",
+    "limit_environment": "MMT_SEC_OCPP_HEARTBEAT_LIMIT",
+    "window_environment": "MMT_SEC_OCPP_HEARTBEAT_WINDOW_S"
+  }
+}

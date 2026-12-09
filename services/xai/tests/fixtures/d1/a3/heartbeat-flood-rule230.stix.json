@@ -1,0 +1,113 @@
+{
+  "type": "bundle",
+  "id": "bundle--914668fc-4392-4933-a45f-08e54ddea3be",
+  "objects": [
+    {
+      "type": "identity",
+      "spec_version": "2.1",
+      "id": "identity--9d37dab8-094a-4ecd-85b5-c7608ea65c9d",
+      "created": "1970-01-01T00:00:00.000Z",
+      "modified": "1970-01-01T00:00:00.000Z",
+      "name": "MMT-Probe 0",
+      "identity_class": "system",
+      "extensions": {
+        "x-probe-id-ext": {
+          "extension_type": "property-extension",
+          "probe-id": 0,
+          "input-source": "synthetic-a3.pcap"
+        }
+      }
+    },
+    {
+      "type": "observed-data",
+      "spec_version": "2.1",
+      "id": "observed-data--9b0677df-7ccd-49a8-9bf3-eacab75de25c",
+      "created": "2023-11-14T22:13:24.100Z",
+      "modified": "2023-11-14T22:13:24.100Z",
+      "first_observed": "2023-11-14T22:13:24.100000Z",
+      "last_observed": "2023-11-14T22:13:24.100000Z",
+      "number_observed": 1,
+      "object_refs": [
+        "ipv4-addr--bc72ddbd-13b0-5551-88a7-e42caecc7d50",
+        "ipv4-addr--7dd44d27-f473-5ba9-b12b-0d3a61bbed2e",
+        "x-attack-type--24f453a6-39f8-4e0d-b4ff-5090066dfe64"
+      ],
+      "created_by_ref": "identity--9d37dab8-094a-4ecd-85b5-c7608ea65c9d",
+      "extensions": {
+        "x-observed-data-ext": {
+          "extension_type": "property-extension",
+          "description": "OCPP 1.6-J Heartbeat flooding: a charge point session sends more Heartbeat CALLs than MMT_SEC_OCPP_HEARTBEAT_LIMIT (default 10) within MMT_SEC_OCPP_HEARTBEAT_WINDOW_S (default 10) seconds",
+          "event_trace": [
+            {
+              "timestamp": 1700000004.0,
+              "description": "OCPP Heartbeat CALL over the session's limit",
+              "attributes": [
+                [
+                  "meta.utime",
+                  1700000004.0
+                ],
+                [
+                  "ip.src",
+                  "10.0.0.11"
+                ],
+                [
+                  "ip.dst",
+                  "10.0.0.1"
+                ],
+                [
+                  "tcp.src_port",
+                  50001
+                ],
+                [
+                  "tcp.dest_port",
+                  9000
+                ],
+                [
+                  "OCPP_EXAMPLE.message_type_id",
+                  2
+                ],
+                [
+                  "OCPP_EXAMPLE.action",
+                  "Heartbeat"
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "ipv4-addr",
+      "spec_version": "2.1",
+      "id": "ipv4-addr--bc72ddbd-13b0-5551-88a7-e42caecc7d50",
+      "value": "10.0.0.11"
+    },
+    {
+      "type": "ipv4-addr",
+      "spec_version": "2.1",
+      "id": "ipv4-addr--7dd44d27-f473-5ba9-b12b-0d3a61bbed2e",
+      "value": "10.0.0.1"
+    },
+    {
+      "type": "x-attack-type",
+      "id": "x-attack-type--24f453a6-39f8-4e0d-b4ff-5090066dfe64",
+      "name": "OCPP 1.6-J Heartbeat flooding: a charge point session sends more Heartbeat CALLs than MMT_SEC_OCPP_HEARTBEAT_LIMIT (default 10) within MMT_SEC_OCPP_HEARTBEAT_WINDOW_S (default 10) seconds",
+      "created": "2023-11-14T22:13:24.100Z",
+      "modified": "2023-11-14T22:13:24.100Z",
+      "extensions": {
+        "x-attack-type-ext": {
+          "extension_type": "new-sdo",
+          "priority": "high",
+          "verdict": "detected",
+          "rule_type": "attack"
+        }
+      },
+      "external_references": [
+        {
+          "source_name": "mmt-security",
+          "external_id": "230"
+        }
+      ]
+    }
+  ]
+}

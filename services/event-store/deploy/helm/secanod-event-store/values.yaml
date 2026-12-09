@@ -1,0 +1,91 @@
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: secanod-event-store-api
+  tag: local
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  create: true
+  name: ""
+  automountServiceAccountToken: false
+  annotations: {}
+
+config:
+  questdbUrl: ""
+  kafkaBootstrapServers: ""
+  kafkaGroupId: secanod-event-store-ingest
+  ruleAlertsTopic: secanod.int.rule-alerts
+  detectionsTopic: secanod.int.detections
+  ingestDetections: true
+  uc: UC1
+  dataClass: internal
+  questdbTimeoutSeconds: "10.0"
+
+questdb:
+  image:
+    repository: questdb/questdb
+    tag: "8.2.1"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    httpPort: 9000
+    pgPort: 8812
+    ilpPort: 9009
+  persistence:
+    enabled: true
+    size: 1Gi
+    storageClass: ""
+  probes:
+    startup:
+      periodSeconds: 2
+      timeoutSeconds: 1
+      failureThreshold: 60
+    readiness:
+      periodSeconds: 10
+      timeoutSeconds: 2
+      failureThreshold: 3
+
+redpanda:
+  image:
+    repository: redpandadata/redpanda
+    tag: v24.3.6
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 9092
+  probes:
+    startup:
+      periodSeconds: 2
+      timeoutSeconds: 1
+      failureThreshold: 60
+    readiness:
+      periodSeconds: 10
+      timeoutSeconds: 2
+      failureThreshold: 3
+
+api:
+  replicas: 1
+  service:
+    type: ClusterIP
+    port: 8000
+  probes:
+    startup:
+      periodSeconds: 2
+      timeoutSeconds: 1
+      failureThreshold: 60
+    readiness:
+      periodSeconds: 10
+      timeoutSeconds: 2
+      failureThreshold: 3
+    liveness:
+      periodSeconds: 10
+      timeoutSeconds: 2
+      failureThreshold: 3
+
+ingest:
+  replicas: 1
+
+extraVolumes: []
+extraVolumeMounts: []

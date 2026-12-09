@@ -1,0 +1,19 @@
+# Element policy for the POC. Each policy must leave at least three elements enabled.
+default:
+  what: true
+  whyItMatters: true
+  signals: true
+  relatedAlerts: true
+  nextStep: true
+by_rule_type:
+  attack: {}
+  evasion: {}
+  security: {}
+  test:
+    relatedAlerts: false
+by_priority:
+  critical: {}
+  high: {}
+  medium: {}
+  low:
+    relatedAlerts: false

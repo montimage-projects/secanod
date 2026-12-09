@@ -1,0 +1,74 @@
+name: secanod-event-store-poc
+
+x-event-store-image: &event-store-image
+  build: .
+  image: secanod-event-store-api:local
+
+services:
+  questdb:
+    image: questdb/questdb:8.2.1
+    container_name: secanod-event-store-questdb
+    networks:
+      - secanod-event-store-net
+    volumes:
+      - secanod-event-store-questdb-data:/var/lib/questdb
+    ports:
+      - "127.0.0.1:19121:9000"
+      - "127.0.0.1:19122:8812"
+
+  redpanda:
+    image: redpandadata/redpanda:v24.3.6
+    container_name: secanod-event-store-redpanda
+    networks:
+      - secanod-event-store-net
+    command:
+      - redpanda
+      - start
+      - --smp=1
+      - --memory=512M
+      - --reserve-memory=0M
+      - --overprovisioned
+      - --node-id=0
+      - --check=false
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://secanod-event-store-redpanda:9092,external://127.0.0.1:19123
+    ports:
+      - "127.0.0.1:19123:19092"
+
+  api:
+    <<: *event-store-image
+    container_name: secanod-event-store-api
+    networks:
+      - secanod-event-store-net
+    environment:
+      QUESTDB_URL: http://secanod-event-store-questdb:9000
+      SECANOD_UC: UC1
+      SECANOD_DATA_CLASS: internal
+    ports:
+      - "127.0.0.1:19120:8000"
+    depends_on:
+      - questdb
+
+  ingest:
+    <<: *event-store-image
+    container_name: secanod-event-store-ingest
+    networks:
+      - secanod-event-store-net
+    environment:
+      QUESTDB_URL: http://secanod-event-store-questdb:9000
+      KAFKA_BOOTSTRAP_SERVERS: secanod-event-store-redpanda:9092
+      INGEST_DETECTIONS: "true"
+      SECANOD_UC: UC1
+      SECANOD_DATA_CLASS: internal
+    command: ["secanod-event-store-ingest"]
+    depends_on:
+      - questdb
+      - redpanda
+
+networks:
+  secanod-event-store-net:
+    name: secanod-event-store-net
+
+volumes:
+  secanod-event-store-questdb-data:
+    name: secanod-event-store-questdb-data

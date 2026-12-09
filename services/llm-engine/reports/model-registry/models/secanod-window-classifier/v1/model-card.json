@@ -1,0 +1,33 @@
+{
+  "artifact": {
+    "kind": "directory",
+    "path": "artifact",
+    "sha256": "3d729f8fa703e7b753428eaeef7a51da7365ec9879a67305fe66a7af6dc6b3e5"
+  },
+  "base_model": "unsloth/gemma-3-270m-it",
+  "benchmarks": [
+    {
+      "accuracy": 0.5,
+      "correct": 3,
+      "dataset_sha256": "4f1cfbeac1bd83160f84e50d2ae30737f8be3b23e5fd6f82f9b076693d7120e7",
+      "run_id": "model-benchmark-81b1983855622f65",
+      "total": 6
+    }
+  ],
+  "description": "LoRA SFT of unsloth/gemma-3-270m-it on synthetic window-classification JSONL (1 epoch, llm-finetune pytorch backend); GGUF f16 export for local Ollama inference.",
+  "framework": "llm-finetune",
+  "inference": {
+    "model": "secanod-window-classifier"
+  },
+  "name": "secanod-window-classifier",
+  "registered_at": "2026-12-04T10:46:41.487702+00:00",
+  "schema_version": "secanod-model-card-v1",
+  "training": {
+    "config": "/home/montimage/workspace/secassured/secanod-llm-engine/outputs/finetune/llmtune-config.yaml",
+    "config_sha256": "4398c5f36a19e61304932b057e92a47636cef549f7748c7b87f954b2cba4d81a",
+    "data": "/home/montimage/workspace/secassured/secanod-llm-engine/data/finetuning/synthetic-window-train.jsonl",
+    "data_class": "synthetic-or-public",
+    "data_sha256": "c3c708397ec75d128ce46dd97ddbc54c57fe71114f7269c2a72da778ea414c0a"
+  },
+  "version": "v1"
+}

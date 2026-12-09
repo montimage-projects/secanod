@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://secanod.montimage.eu/schemas/envelope.schema.json",
+  "title": "SecOpsTwin-compatible event envelope",
+  "type": "object",
+  "required": ["eventId", "eventType", "eventSource", "timestamp", "specVersion", "payload"],
+  "properties": {
+    "eventId": {"type": "string", "minLength": 1},
+    "eventType": {"type": "string", "minLength": 1},
+    "eventSource": {"type": "string", "minLength": 1},
+    "timestamp": {"type": "string", "format": "date-time"},
+    "specVersion": {"type": "string", "minLength": 1},
+    "payload": {"type": "object"}
+  },
+  "additionalProperties": true
+}

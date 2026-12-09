@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://secanod.montimage/schemas/o6-apt-campaign-detected.schema.json",
+  "title": "O6 AptCampaignDetected detection",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "eventType", "eventSource", "timestamp", "specVersion", "payload"],
+  "properties": {
+    "eventId": {"type": "string", "format": "uuid"},
+    "eventType": {"const": "AptCampaignDetected"},
+    "eventSource": {"type": "string", "pattern": "^secanod\\.llm-engine\\."},
+    "timestamp": {"type": "string", "format": "date-time"},
+    "specVersion": {"const": "1.0"},
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["campaignId", "uc", "entities", "window", "label", "mitre", "confidence", "priority", "relatedDetections", "model"],
+      "properties": {
+        "campaignId": {"type": "string", "minLength": 1},
+        "uc": {"type": "string", "minLength": 1},
+        "entities": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["ip", "assetId"], "properties": {"ip": {"type": "string"}, "assetId": {"type": ["string", "null"]}}}},
+        "window": {"type": "object", "additionalProperties": false, "required": ["start", "end"], "properties": {"start": {"type": "string", "format": "date-time"}, "end": {"type": "string", "format": "date-time"}}},
+        "label": {"type": "string", "minLength": 1},
+        "mitre": {"type": "array", "items": {"type": "string", "pattern": "^T[0-9]{4}(\\.[0-9]{3})?$"}, "uniqueItems": true},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "priority": {"type": "string", "enum": ["low", "medium", "high", "critical"]},
+        "relatedDetections": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+        "model": {"type": "object", "additionalProperties": false, "required": ["name", "version", "profile"], "properties": {"name": {"type": "string"}, "version": {"type": "string"}, "profile": {"type": "string"}}}
+      }
+    }
+  }
+}

@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "secanod-event-store.ingestName" . }}
+  labels:
+    {{- include "secanod-event-store.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ingest
+spec:
+  replicas: {{ .Values.ingest.replicas }}
+  selector:
+    matchLabels:
+      {{- include "secanod-event-store.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: ingest
+  template:
+    metadata:
+      labels:
+        {{- include "secanod-event-store.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: ingest
+    spec:
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
+      serviceAccountName: {{ include "secanod-event-store.serviceAccountName" . }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ingest
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - /app/.venv/bin/secanod-event-store-ingest
+          env:
+            - name: QUESTDB_URL
+              value: {{ include "secanod-event-store.questdbUrl" . | quote }}
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: {{ include "secanod-event-store.kafkaBootstrap" . | quote }}
+            - name: KAFKA_GROUP_ID
+              value: {{ .Values.config.kafkaGroupId | quote }}
+            - name: RULE_ALERTS_TOPIC
+              value: {{ .Values.config.ruleAlertsTopic | quote }}
+            - name: DETECTIONS_TOPIC
+              value: {{ .Values.config.detectionsTopic | quote }}
+            - name: INGEST_DETECTIONS
+              value: {{ .Values.config.ingestDetections | quote }}
+            - name: SECANOD_UC
+              value: {{ .Values.config.uc | quote }}
+            - name: SECANOD_DATA_CLASS
+              value: {{ .Values.config.dataClass | quote }}
+            - name: SECANOD_SCHEMA_FILE
+              value: /app/schemas/tables.sql
+            - name: QUESTDB_TIMEOUT_SECONDS
+              value: {{ .Values.config.questdbTimeoutSeconds | quote }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+{{- with .Values.extraVolumeMounts }}
+{{ toYaml . | indent 12 }}
+{{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{{- with .Values.extraVolumes }}
+{{ toYaml . | indent 8 }}
+{{- end }}

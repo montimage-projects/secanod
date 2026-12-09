@@ -1,0 +1,117 @@
+{
+  "type": "bundle",
+  "id": "bundle--24f7ae5f-f9c1-4456-a0d7-c6c1a6f63441",
+  "objects": [
+    {
+      "type": "identity",
+      "spec_version": "2.1",
+      "id": "identity--330ab793-2469-4e6c-a38e-58504089a6a9",
+      "created": "1970-01-01T00:00:00.000Z",
+      "modified": "1970-01-01T00:00:00.000Z",
+      "name": "MMT-Probe 0",
+      "identity_class": "system",
+      "extensions": {
+        "x-probe-id-ext": {
+          "extension_type": "property-extension",
+          "probe-id": 0,
+          "input-source": "synthetic-a1.pcap"
+        }
+      }
+    },
+    {
+      "type": "observed-data",
+      "spec_version": "2.1",
+      "id": "observed-data--cc194a55-8eb5-4400-a321-117b5176810f",
+      "created": "2023-11-14T22:13:25.100Z",
+      "modified": "2023-11-14T22:13:25.100Z",
+      "first_observed": "2023-11-14T22:13:25.100000Z",
+      "last_observed": "2023-11-14T22:13:25.100000Z",
+      "number_observed": 1,
+      "object_refs": [
+        "ipv4-addr--7dd44d27-f473-5ba9-b12b-0d3a61bbed2e",
+        "ipv4-addr--34513863-b5ff-585d-a262-a952b9c7bf8f",
+        "x-attack-type--9239f1d8-07b0-479e-9b7d-f971ac262f4f"
+      ],
+      "created_by_ref": "identity--330ab793-2469-4e6c-a38e-58504089a6a9",
+      "extensions": {
+        "x-observed-data-ext": {
+          "extension_type": "property-extension",
+          "description": "OCPP 1.6-J SetChargingProfile with a charging limit above the site maximum (MMT_SEC_OCPP_MAX_CURRENT_A, default 32 A; MMT_SEC_OCPP_MAX_POWER_W, default 22000 W)",
+          "event_trace": [
+            {
+              "timestamp": 1700000005.0,
+              "description": "OCPP SetChargingProfile CALL with a limit above the maximum",
+              "attributes": [
+                [
+                  "ip.src",
+                  "10.0.0.1"
+                ],
+                [
+                  "ip.dst",
+                  "10.0.0.21"
+                ],
+                [
+                  "tcp.src_port",
+                  9000
+                ],
+                [
+                  "tcp.dest_port",
+                  50010
+                ],
+                [
+                  "OCPP_EXAMPLE.message_type_id",
+                  2
+                ],
+                [
+                  "OCPP_EXAMPLE.action",
+                  "SetChargingProfile"
+                ],
+                [
+                  "OCPP_EXAMPLE.charging_limit_x10",
+                  900
+                ],
+                [
+                  "OCPP_EXAMPLE.charging_rate_unit",
+                  "A"
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "ipv4-addr",
+      "spec_version": "2.1",
+      "id": "ipv4-addr--7dd44d27-f473-5ba9-b12b-0d3a61bbed2e",
+      "value": "10.0.0.1"
+    },
+    {
+      "type": "ipv4-addr",
+      "spec_version": "2.1",
+      "id": "ipv4-addr--34513863-b5ff-585d-a262-a952b9c7bf8f",
+      "value": "10.0.0.21"
+    },
+    {
+      "type": "x-attack-type",
+      "id": "x-attack-type--9239f1d8-07b0-479e-9b7d-f971ac262f4f",
+      "name": "OCPP 1.6-J SetChargingProfile with a charging limit above the site maximum (MMT_SEC_OCPP_MAX_CURRENT_A, default 32 A; MMT_SEC_OCPP_MAX_POWER_W, default 22000 W)",
+      "created": "2023-11-14T22:13:25.100Z",
+      "modified": "2023-11-14T22:13:25.100Z",
+      "extensions": {
+        "x-attack-type-ext": {
+          "extension_type": "new-sdo",
+          "priority": "high",
+          "verdict": "detected",
+          "rule_type": "attack"
+        }
+      },
+      "external_references": [
+        {
+          "source_name": "mmt-security",
+          "external_id": "231"
+        }
+      ]
+    }
+  ]
+}

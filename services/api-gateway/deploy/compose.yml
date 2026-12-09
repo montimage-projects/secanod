@@ -1,0 +1,147 @@
+services:
+  broker:
+    image: redpandadata/redpanda:v24.3.6@sha256:04baa40ed34edf86028396f762be802f3b6b0acaab65e9de696a3f15d54c550f
+    container_name: secanod-api-gateway-broker
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp=1
+      - --memory=512M
+      - --reserve-memory=0M
+      - --node-id=0
+      - --check=false
+      - --kafka-addr=PLAINTEXT://0.0.0.0:9092
+      - --advertise-kafka-addr=PLAINTEXT://broker:9092
+    volumes:
+      - broker-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster info >/dev/null 2>&1"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+    networks:
+      - secanod
+
+  event-store:
+    image: secanod-api-gateway:local
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: secanod-api-gateway-event-store-stub
+    command: ["python", "-m", "secanod_api_gateway.stubs.event_store"]
+    environment:
+      HOST: 0.0.0.0
+      SECANOD_EVENT_STORE_STUB_BOOTSTRAP: broker:9092
+      SECANOD_EVENT_STORE_STUB_TOPIC: secanod.int.rule-alerts
+      SECANOD_EVENT_STORE_STUB_UC: UC5
+    depends_on:
+      broker:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8000/v1/health\", timeout=1)'"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    networks:
+      - secanod
+
+  secaisoar-stub:
+    image: secanod-api-gateway:local
+    container_name: secanod-api-gateway-secaisoar-stub
+    command: ["python", "-m", "secanod_api_gateway.stubs.secaisoar"]
+    environment:
+      HOST: 0.0.0.0
+      SECANOD_SECAISOAR_STUB_BOOTSTRAP: broker:9092
+      SECANOD_SECAISOAR_STUB_TOPIC: UC5.SECANOD.alerts
+    depends_on:
+      broker:
+        condition: service_healthy
+    networks:
+      - secanod
+
+  gateway:
+    image: secanod-api-gateway:local
+    container_name: secanod-api-gateway-gateway
+    environment:
+      SECANOD_GW_CONFIG: /app/config/compose.yaml
+    ports:
+      - "127.0.0.1:19130:8000"
+    depends_on:
+      broker:
+        condition: service_healthy
+      event-store:
+        condition: service_started
+    networks:
+      - secanod
+
+  fixture-producer:
+    image: secanod-api-gateway:local
+    container_name: secanod-api-gateway-fixture-producer
+    command:
+      - python
+      - -m
+      - secanod_api_gateway.fixture_producer
+      - --bootstrap
+      - broker:9092
+      - --topic
+      - secanod.int.rule-alerts
+      - --fixtures
+      - /app/fixtures/stix/d1
+    depends_on:
+      broker:
+        condition: service_healthy
+    networks:
+      - secanod
+
+  xai-report-producer:
+    image: secanod-api-gateway:local
+    container_name: secanod-api-gateway-xai-report-producer
+    command:
+      - python
+      - -m
+      - secanod_api_gateway.xai_report_producer
+      - --bootstrap
+      - broker:9092
+      - --topic
+      - secanod.int.xai
+      - --fixtures
+      - /app/fixtures/stix/d1
+      - --uc
+      - UC5
+    depends_on:
+      broker:
+        condition: service_healthy
+    networks:
+      - secanod
+
+  e2e-test:
+    image: secanod-api-gateway:local
+    container_name: secanod-api-gateway-e2e-test
+    command: ["python", "-m", "secanod_api_gateway.e2e_check"]
+    environment:
+      GATEWAY_URL: http://gateway:8000
+      SECAISOAR_STUB_URL: http://secaisoar-stub:8000
+      BROKER: broker:9092
+      HEALTH_TOPIC: UC5.SECANOD.health
+      FIXTURE_DIR: /app/fixtures/stix/d1
+    depends_on:
+      gateway:
+        condition: service_started
+      secaisoar-stub:
+        condition: service_started
+      fixture-producer:
+        condition: service_started
+      xai-report-producer:
+        condition: service_started
+    networks:
+      - secanod
+
+networks:
+  secanod:
+    name: secanod-api-gateway-network
+
+volumes:
+  broker-data:
+    name: secanod-api-gateway-broker-data

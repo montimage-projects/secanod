@@ -1,0 +1,21 @@
+{
+  "source": "synthetic fixtures derived from the public Federated OCPP 1.6 Intrusion Detection Dataset attack descriptions (Zenodo 14887131); no captured UC or personal data",
+  "attacks": {
+    "a1": {
+      "name": "Charging Profile Manipulation",
+      "expected_cause": "MiTM through ARP poisoning"
+    },
+    "a2": {
+      "name": "Denial of Charge",
+      "expected_cause": "MiTM through ARP/ICMP redirect evidence"
+    },
+    "a3": {
+      "name": "Heartbeat Flooding DoS",
+      "expected_cause": "Heartbeat flood"
+    },
+    "a4": {
+      "name": "Unauthorized Access",
+      "expected_cause": "unauthorised access / connection flood"
+    }
+  }
+}

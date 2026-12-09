@@ -1,0 +1,57 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "secanod-llm-engine"
+version = "0.1.0"
+description = "secAnoD LLM Detection Engine POC"
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+license = "Apache-2.0"
+dependencies = [
+  "httpx==0.28.1",
+  "joblib==1.5.2",
+  "jsonschema==4.25.1",
+  "numpy==2.3.5",
+  "pydantic==2.12.4",
+  "PyYAML==6.0.3",
+  "scikit-learn==1.7.2",
+]
+
+[project.optional-dependencies]
+dev = [
+  "detect-secrets==1.5.0",
+  "pre-commit==4.5.0",
+  "pytest==9.0.3",
+  "ruff==0.14.7",
+]
+kafka = ["confluent-kafka==2.12.2"]
+
+[project.scripts]
+secanod-llm-engine = "secanod_llm_engine.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/secanod_llm_engine"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"schemas" = "secanod_llm_engine/schemas"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+  "live_llm: optional test that uses the local OpenAI-compatible endpoint",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S", "SIM"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]

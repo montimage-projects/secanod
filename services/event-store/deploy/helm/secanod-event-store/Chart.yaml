@@ -1,0 +1,6 @@
+apiVersion: v2
+name: secanod-event-store
+description: secAnoD Event Store with QuestDB, Redpanda, API and ingest worker
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

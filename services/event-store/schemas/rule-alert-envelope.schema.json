@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://secanod.montimage.eu/schemas/rule-alert-envelope.schema.json",
+  "title": "Envelope carrying one mmt-security STIX rule-alert bundle",
+  "allOf": [
+    {"$ref": "envelope.schema.json"}
+  ],
+  "type": "object",
+  "properties": {
+    "payload": {
+      "type": "object",
+      "required": ["type", "id", "objects"],
+      "properties": {
+        "type": {"const": "bundle"},
+        "id": {"type": "string", "pattern": "^bundle--[0-9a-fA-F-]{36}$"},
+        "objects": {
+          "type": "array",
+          "minItems": 1,
+          "contains": {
+            "type": "object",
+            "required": ["type", "extensions", "external_references"],
+            "properties": {
+              "type": {"const": "x-attack-type"},
+              "extensions": {
+                "type": "object",
+                "required": ["x-attack-type-ext"],
+                "properties": {
+                  "x-attack-type-ext": {
+                    "type": "object",
+                    "required": ["priority"],
+                    "properties": {
+                      "priority": {"enum": ["critical", "high", "medium", "low"]}
+                    }
+                  }
+                }
+              },
+              "external_references": {
+                "type": "array",
+                "minItems": 1,
+                "contains": {
+                  "type": "object",
+                  "required": ["source_name", "external_id"],
+                  "properties": {
+                    "source_name": {"const": "mmt-security"},
+                    "external_id": {"type": "string", "minLength": 1}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

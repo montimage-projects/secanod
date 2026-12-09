@@ -1,0 +1,11 @@
+.git
+.venv
+.pytest_cache
+.ruff_cache
+__pycache__
+*.pyc
+tests
+demo-out
+out
+docs/poc-report.md
+.env

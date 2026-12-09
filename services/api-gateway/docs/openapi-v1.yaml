@@ -1,0 +1,655 @@
+openapi: 3.1.0
+info:
+  title: secAnoD API Gateway
+  description: Gateway for mmt-security alerts with API-key authentication and optional
+    feedback.
+  version: 0.1.0
+paths:
+  /v1/alerts:
+    get:
+      summary: List Alerts
+      operationId: list_alerts_v1_alerts_get
+      security:
+      - APIKeyHeader: []
+      parameters:
+      - name: entity
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Entity
+      - name: from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: From
+      - name: to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: To
+      - name: rule
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rule
+      - name: priority
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Priority
+      - name: uc
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Uc
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertListResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/alerts/{alertId}:
+    get:
+      summary: Get Alert
+      operationId: get_alert_v1_alerts__alertId__get
+      security:
+      - APIKeyHeader: []
+      parameters:
+      - name: alertId
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Alertid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertRecord'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/xai/{reportId}:
+    get:
+      summary: Get Xai Report
+      operationId: get_xai_report_v1_xai__reportId__get
+      security:
+      - APIKeyHeader: []
+      parameters:
+      - name: reportId
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Reportid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Xai Report V1 Xai  Reportid  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/stats:
+    get:
+      summary: Stats
+      operationId: stats_v1_stats_get
+      security:
+      - APIKeyHeader: []
+      parameters:
+      - name: bucket
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Bucket
+      - name: group
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Group
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Stats V1 Stats Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/health:
+    get:
+      summary: Health
+      operationId: health_v1_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /v1/config:
+    get:
+      summary: Effective Config
+      operationId: effective_config_v1_config_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Effective Config V1 Config Get
+      security:
+      - APIKeyHeader: []
+  /v1/rules/{ruleId}/feedback:
+    get:
+      summary: Get Rule Feedback
+      operationId: get_rule_feedback_v1_rules__ruleId__feedback_get
+      security:
+      - APIKeyHeader: []
+      parameters:
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Ruleid
+      - name: uc
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Uc
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          exclusiveMinimum: 0
+          default: 5
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackSummaryResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/feedback:
+    post:
+      summary: Submit Feedback
+      operationId: submit_feedback_v1_feedback_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertFeedback'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackSubmitResponse'
+        '413':
+          description: Feedback request body exceeds the 64 KiB input-validation limit
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - APIKeyHeader: []
+components:
+  schemas:
+    AlertFeedback:
+      properties:
+        feedbackId:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 1
+          - type: 'null'
+          title: Feedbackid
+        uc:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 1
+          - type: 'null'
+          title: Uc
+        type:
+          type: string
+          enum:
+          - false_positive
+          - false_negative
+          title: Type
+        alertId:
+          anyOf:
+          - type: string
+            maxLength: 256
+            minLength: 1
+          - type: 'null'
+          title: Alertid
+        window:
+          anyOf:
+          - $ref: '#/components/schemas/FeedbackWindow'
+          - type: 'null'
+        entity:
+          anyOf:
+          - $ref: '#/components/schemas/FeedbackEntity'
+          - type: 'null'
+        expected:
+          anyOf:
+          - $ref: '#/components/schemas/FeedbackExpected'
+          - type: 'null'
+        reason:
+          anyOf:
+          - type: string
+            maxLength: 4000
+            minLength: 1
+          - type: 'null'
+          title: Reason
+        evidenceRef:
+          anyOf:
+          - type: string
+            maxLength: 1024
+            minLength: 1
+          - type: 'null'
+          title: Evidenceref
+        operator:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 1
+          - type: 'null'
+          title: Operator
+        dataClass:
+          anyOf:
+          - type: string
+            enum:
+            - public
+            - internal
+            - sensitive
+          - type: 'null'
+          title: Dataclass
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      title: AlertFeedback
+      description: Operator feedback fields defined by GW-FR-08.
+    AlertListResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AlertRecord'
+          type: array
+          title: Items
+        count:
+          type: integer
+          title: Count
+      type: object
+      required:
+      - items
+      - count
+      title: AlertListResponse
+    AlertRecord:
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+          title: Timestamp
+        stixId:
+          type: string
+          title: Stixid
+        ruleId:
+          type: string
+          title: Ruleid
+        priority:
+          type: string
+          title: Priority
+        src:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Src
+        dst:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Dst
+        uc:
+          type: string
+          title: Uc
+        dataClass:
+          type: string
+          title: Dataclass
+        bundle:
+          additionalProperties: true
+          type: object
+          title: Bundle
+        xai_report_ref:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Xai Report Ref
+        xai_report_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Xai Report Url
+      type: object
+      required:
+      - timestamp
+      - stixId
+      - ruleId
+      - priority
+      - uc
+      - dataClass
+      - bundle
+      title: AlertRecord
+    FeedbackEntity:
+      properties:
+        ip:
+          anyOf:
+          - type: string
+            maxLength: 256
+            minLength: 1
+          - type: 'null'
+          title: Ip
+        assetId:
+          anyOf:
+          - type: string
+            maxLength: 256
+            minLength: 1
+          - type: 'null'
+          title: Assetid
+      additionalProperties: false
+      type: object
+      title: FeedbackEntity
+    FeedbackExpected:
+      properties:
+        ruleId:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 1
+          - type: 'null'
+          title: Ruleid
+        mitre:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 1
+          - type: 'null'
+          title: Mitre
+      additionalProperties: false
+      type: object
+      title: FeedbackExpected
+    FeedbackSubmitResponse:
+      properties:
+        feedbackId:
+          type: string
+          title: Feedbackid
+        written:
+          type: integer
+          title: Written
+        duplicate:
+          type: boolean
+          title: Duplicate
+      type: object
+      required:
+      - feedbackId
+      - written
+      - duplicate
+      title: FeedbackSubmitResponse
+    FeedbackSummaryCounts:
+      properties:
+        falsePositive:
+          type: integer
+          minimum: 0.0
+          title: Falsepositive
+        falseNegative:
+          type: integer
+          minimum: 0.0
+          title: Falsenegative
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+      type: object
+      required:
+      - falsePositive
+      - falseNegative
+      - total
+      title: FeedbackSummaryCounts
+    FeedbackSummaryItem:
+      properties:
+        feedbackId:
+          type: string
+          title: Feedbackid
+        timestamp:
+          type: string
+          format: date-time
+          title: Timestamp
+        type:
+          type: string
+          enum:
+          - false_positive
+          - false_negative
+          title: Type
+        alertId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Alertid
+        ruleId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ruleid
+        uc:
+          type: string
+          title: Uc
+        dataClass:
+          type: string
+          enum:
+          - public
+          - internal
+          - sensitive
+          title: Dataclass
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+        evidenceRef:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Evidenceref
+        payload:
+          additionalProperties: true
+          type: object
+          title: Payload
+      type: object
+      required:
+      - feedbackId
+      - timestamp
+      - type
+      - uc
+      - dataClass
+      - payload
+      title: FeedbackSummaryItem
+    FeedbackSummaryResponse:
+      properties:
+        ruleId:
+          type: string
+          title: Ruleid
+        counts:
+          $ref: '#/components/schemas/FeedbackSummaryCounts'
+        items:
+          items:
+            $ref: '#/components/schemas/FeedbackSummaryItem'
+          type: array
+          title: Items
+        count:
+          type: integer
+          minimum: 0.0
+          title: Count
+      type: object
+      required:
+      - ruleId
+      - counts
+      - items
+      - count
+      title: FeedbackSummaryResponse
+    FeedbackWindow:
+      properties:
+        start:
+          type: string
+          format: date-time
+          title: Start
+        end:
+          type: string
+          format: date-time
+          title: End
+      additionalProperties: false
+      type: object
+      required:
+      - start
+      - end
+      title: FeedbackWindow
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HealthResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        version:
+          type: string
+          title: Version
+        uc:
+          type: string
+          title: Uc
+        enabled_sources:
+          items:
+            type: string
+          type: array
+          title: Enabled Sources
+        rule_set_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rule Set Id
+        event_store:
+          type: string
+          title: Event Store
+      type: object
+      required:
+      - status
+      - version
+      - uc
+      - event_store
+      title: HealthResponse
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+  securitySchemes:
+    APIKeyHeader:
+      type: apiKey
+      in: header
+      name: X-API-Key
