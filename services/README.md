@@ -23,10 +23,10 @@ manifests.
 The import also applies the deterministic screening edits encoded in
 `scripts/vendor-service.sh`: consortium-internal status, design, source and
 repository-governance sections are removed from service READMEs; internal
-endpoint examples are replaced with local placeholders; references to removed
-planning documents or private deployment charts are removed; and non-public
-identifiers are stripped from model documentation. These edits affect only
-README/documentation/Helm NOTES text, not source, test or fixture logic. The
+endpoint examples are replaced with local placeholders; README references to
+removed planning documents or private deployment charts are removed; and
+non-public identifiers are stripped from model documentation. These edits affect
+only README/documentation/Helm NOTES text, not source, test or fixture logic. The
 only build change after import is in `event-store/Dockerfile`: its pinned `uv`
 binary is copied from the upstream multi-arch `uv` container image instead of
 being installed with `pip`, so the image builds consistently across

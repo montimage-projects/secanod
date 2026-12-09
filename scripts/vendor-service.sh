@@ -118,6 +118,11 @@ if name == "api-gateway":
         "README.md",
         "> Status: proof-of-concept implementation. Fixtures are synthetic or derived from public data.",
     )
+    replace_pattern(
+        "README.md",
+        r"(?m)^The front door of secAnoD\..*$",
+        "The front door of secAnoD. It is a FastAPI service that exposes REST APIs for alerts, statistics and configuration, shows alerts and XAI reports to the Security Operator, holds the allowlist configuration, and is the egress point for STIX alerts with priority (Critical / High / Medium / Low) to secAISOAR.",
+    )
     replace_exact(
         "README.md",
         "The measured run, including the bounded-memory load check, and its comparison with the documented D1.1 budget are in `docs/a4-replay-measurement.md`.",
@@ -145,6 +150,21 @@ if name == "api-gateway":
     )
     drop_internal_sections("README.md")
 elif name == "event-store":
+    replace_pattern(
+        "README.md",
+        r"(?m)^Status: .*$",
+        "Status: proof-of-concept implementation. Fixtures are synthetic or derived from public data.",
+    )
+    replace_exact(
+        "README.md",
+        "Creates the schema v1 tables of architecture.md §4, including",
+        "Creates the schema v1 tables, including",
+    )
+    replace_exact(
+        "README.md",
+        "interface named in `architecture.md` —",
+        "interface —",
+    )
     replace_exact(
         "Dockerfile",
         "FROM python:3.12-slim\n",
@@ -162,8 +182,8 @@ elif name == "event-store":
     )
     replace_pattern(
         "README.md",
-        r"(?m)^Private consortium repository\..*$",
-        "Do not commit use-case data or credentials. Fixtures are synthetic; sensitive use-case data is processed on-premises only.",
+        r"(?ms)(## Repository rules\n\n)[^\n]+\n",
+        r"\1Do not commit use-case data or credentials. Fixtures are synthetic; sensitive use-case data is processed on-premises only.\n",
     )
 elif name == "llm-engine":
     replace_status(
@@ -171,6 +191,22 @@ elif name == "llm-engine":
         "> Status: proof-of-concept implementation with contracts, fixtures, golden dataset v0, rule-generation harness, tests and benchmark report. Fixtures are synthetic or derived from public data.",
     )
     drop_internal_sections("README.md")
+    replace_exact(
+        "README.md",
+        "following the integration-plan\nenvelope and topic contract.",
+        "following the envelope and topic contract in `schemas/`.",
+    )
+    replace_exact(
+        "README.md",
+        "report for the registered model; see `docs/poc-report.md` for details.",
+        "report for the registered model.",
+    )
+    replace_exact("README.md", " [FACT: Arch § 5.6]", "")
+    replace_pattern(
+        "README.md",
+        r"(?m)^This is where the Grant Agreement's T4\.3 promise lives:.*\n\n",
+        "",
+    )
     replace_exact(
         "docs/model-catalog.md",
         "Selection follows `architecture.md` §5b. Licences must be re-checked on the\nmodel card before any weight is downloaded or fine-tuned.",
@@ -185,6 +221,11 @@ elif name == "xai":
     replace_status(
         "README.md",
         "> Status: proof-of-concept implementation. Fixtures are synthetic or derived from public data.",
+    )
+    replace_pattern(
+        "README.md",
+        r"(?m)^The part of secAnoD that makes each alert understandable and actionable\..*$",
+        "The part of secAnoD that makes each alert understandable and actionable. For every alert it performs root-cause analysis and writes a natural-language explanation with five elements: (1) what is anomalous, (2) why it matters, (3) the key contributing signals, (4) correlation with related alerts, (5) a suggested next step or playbook reference when available. When the LLM is unreachable it produces a short template-based explanation locally. It also produces the events and knowledge-graph data that secAnoD sends to SecOpsTwin.",
     )
     drop_internal_sections("README.md")
 PY

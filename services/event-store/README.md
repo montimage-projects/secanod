@@ -2,13 +2,13 @@
 
 **Event Store** — the secAnoD subcomponent that keeps time-stamped detection memory: rule alerts, engine detections, sliding detection windows, baselines and operator feedback. secAnoD is Montimage's AI-based attack/anomaly detection service in SECASSURED T4.3.
 
-Status: **P0/P1 POC implementation**. The design and phased plan remain in [architecture.md](architecture.md), [prd.md](prd.md), [tasks.md](tasks.md), [integration-plan.md](integration-plan.md) and [verification-plan.md](verification-plan.md). Implementation decisions are in [docs/decisions.md](docs/decisions.md); the POC report is [docs/poc-report.md](docs/poc-report.md).
+Status: proof-of-concept implementation. Fixtures are synthetic or derived from public data.
 
 ## What the POC does
 
 - Runs QuestDB and a single-node Kafka-compatible broker (Redpanda) in Docker Compose.
 - Consumes `secanod.int.rule-alerts` and, when enabled, `secanod.int.detections` with an idempotent Python ingest worker (`STIX id` / envelope `eventId`).
-- Creates the schema v1 tables of architecture.md §4, including the MVP tables, but only exposes the POC API subset.
+- Creates the schema v1 tables, including the MVP tables, but only exposes the POC API subset.
 - Exposes FastAPI endpoints: health, alert search/get, detection search, stats, related alerts, `GET/PUT /v1/windows/{entity}`, `GET/PUT /v1/baselines/{entity}/{signal}`, feedback submission and per-rule feedback summaries, and `POST /v1/exports/training` for Parquet training extracts.
 - Ships synthetic D1-style STIX/O5 fixtures and small Engine/XAI/Gateway client stubs for L1-style tests; no real sibling service is required.
 - Imports historic mmt-operator v1.7.8 security-alert exports and campaign archive files into the existing alert table; the imported alerts are searchable through the same alert API.
@@ -128,7 +128,7 @@ stats scan does not materialize every candidate alert row in the API process.
 
 The Kafka ingest worker buffers alerts and writes them as InfluxDB Line
 Protocol batches through QuestDB's HTTP `/write` endpoint — the ILP ingest
-interface named in `architecture.md` — with one bounded POST per chunk of up
+interface — with one bounded POST per chunk of up
 to 500 rows, flushed at least every 2 s (`BATCH_MAX_MESSAGES = 2000`,
 `BATCH_MAX_AGE_SECONDS = 2.0` in `secanod_event_store/ingest.py` and
 `ALERT_BATCH_SIZE = 500` in `secanod_event_store/storage.py`). The chunks of

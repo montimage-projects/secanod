@@ -60,8 +60,7 @@ uv run secanod-llm-engine detect \
 ```
 
 Offline `detect` publication uses the explicit local stub: append-only files
-such as `outputs/poc/secanod.int.detections.jsonl`, following the integration-plan
-envelope and topic contract. Add `--live-llm` to use the configured real
+such as `outputs/poc/secanod.int.detections.jsonl`, following the envelope and topic contract in `schemas/`. Add `--live-llm` to use the configured real
 endpoint; without it a deterministic mock is used.
 
 `detect` reads the input CSV in row-bounded chunks (`--chunk-size`, default
@@ -278,7 +277,7 @@ A reference run of this lifecycle on the committed synthetic fixtures is
 evidenced in git: `reports/model-registry/` holds a copy of the registered
 `model-card.json` (the GGUF weights it references by sha256 stay in the
 gitignored live registry) and `reports/model-benchmarks/` holds the benchmark
-report for the registered model; see `docs/poc-report.md` for details.
+report for the registered model.
 
 ### Rule generation
 
@@ -359,9 +358,7 @@ it; mount data and output directories when running a benchmark in a container.
 
 ## What it is
 
-The AI part of secAnoD. It receives the events MMT extracts from network traffic (plus logs and flows from the use cases), classifies anomalies, detects multi-stage (APT) attacks, predicts likely next incidents, and drafts new LTL detection rules that are fed back into mmt-security. It also owns the offline ML lifecycle: model catalog, golden dataset, benchmarks, fine-tuning (LoRA/QLoRA/PEFT) and a versioned Model Registry [FACT: Arch § 5.6].
-
-This is where the Grant Agreement's T4.3 promise lives: *"integrating MTI's monitoring framework (MMT) with LLM-based agents to analyse complex data streams from networks"* and *"explore and compare lightweight and resource-intensive LLM-based agents to identify optimal trade-offs between resource efficiency, detection accuracy, and security impact"* [FACT: GA § T4.3].
+The AI part of secAnoD. It receives the events MMT extracts from network traffic (plus logs and flows from the use cases), classifies anomalies, detects multi-stage (APT) attacks, predicts likely next incidents, and drafts new LTL detection rules that are fed back into mmt-security. It also owns the offline ML lifecycle: model catalog, golden dataset, benchmarks, fine-tuning (LoRA/QLoRA/PEFT) and a versioned Model Registry.
 
 ## License
 

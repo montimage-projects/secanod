@@ -6,7 +6,7 @@
 
 ## What it is
 
-The front door of secAnoD. In the architecture it is a FastAPI service that exposes REST APIs for alerts, statistics and configuration, shows alerts and XAI reports to the Security Operator, holds the allowlist configuration, and is the egress point for STIX alerts with priority (Critical / High / Medium / Low) to secAISOAR [FACT: Arch § 5.8].
+The front door of secAnoD. It is a FastAPI service that exposes REST APIs for alerts, statistics and configuration, shows alerts and XAI reports to the Security Operator, holds the allowlist configuration, and is the egress point for STIX alerts with priority (Critical / High / Medium / Low) to secAISOAR.
 
 **How we build it [PROPOSAL]: configurable, and simple first.**
 

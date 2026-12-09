@@ -6,7 +6,7 @@
 
 ## What it is
 
-The part of secAnoD that makes each alert understandable and actionable. For every alert it performs root-cause analysis and writes a natural-language explanation with five elements: (1) what is anomalous, (2) why it matters, (3) the key contributing signals, (4) correlation with related alerts, (5) a suggested next step or playbook reference when available. When the LLM is unreachable it produces a short template-based explanation locally. It also produces the events and knowledge-graph data that secAnoD sends to SecOpsTwin [FACT: Arch § 5.9; D1.1 secAnoD-02, -03].
+The part of secAnoD that makes each alert understandable and actionable. For every alert it performs root-cause analysis and writes a natural-language explanation with five elements: (1) what is anomalous, (2) why it matters, (3) the key contributing signals, (4) correlation with related alerts, (5) a suggested next step or playbook reference when available. When the LLM is unreachable it produces a short template-based explanation locally. It also produces the events and knowledge-graph data that secAnoD sends to SecOpsTwin.
 
 
 ## POC quick start
