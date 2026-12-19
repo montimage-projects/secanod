@@ -113,9 +113,13 @@ def publish(messages: list[dict[str, Any]], bootstrap: str, topic: str) -> None:
                 errors.append(str(error))
 
         producer.produce(topic, key=message["eventId"].encode(), value=raw, on_delivery=delivery)
-    producer.flush(15)
+    remaining = producer.flush(15)
     if errors:
         raise RuntimeError("Kafka delivery failed: " + "; ".join(errors))
+    if remaining:
+        raise RuntimeError(
+            f"Kafka flush timed out with {remaining} message(s) still queued"
+        )
 
 
 def window_reports(
