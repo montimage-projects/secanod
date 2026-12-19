@@ -53,6 +53,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Integration Engine detection fixtures satisfy the documented warm-up/evidence
+  contract: a deterministic multi-window synthetic capture and matching
+  synthetic reports warm one shared entity before a heartbeat-flood burst,
+  while producer-before-engine startup ordering lets auto-created Kafka topics
+  serve the suite without topic pre-creation.
+- Synthetic Engine input publishing fails instead of writing a completion
+  manifest when Kafka messages remain queued after the producer flush timeout.
 - `probe-events` applies Kafka backpressure instead of failing on a full local
   queue, streams large replays without loading them into memory, and writes
   completion manifests with per-report-type delivery counts.
