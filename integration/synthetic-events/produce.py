@@ -1,10 +1,17 @@
-"""Publish deterministic synthetic MMT event/session reports for the Engine input."""
+"""Publish deterministic synthetic MMT event/session reports for the Engine input.
+
+The reports mirror the capture fixture's warm-up contract
+(secanod-llm-engine #55): one shared client entity produces low/stable
+baseline session (id 100) and ip-event (id 1000) evidence in at least three
+distinct canonical 10-second windows, then a positive-deviation burst window,
+then trailing benign evidence that advances the event-time watermark past the
+burst window end so the streaming detector can score it as complete.
+"""
 
 from __future__ import annotations
 
 import argparse
 import json
-import random
 import time
 import uuid
 from datetime import UTC, datetime
@@ -26,16 +33,24 @@ from mmt_reports import rule_ids, security_reports
 # schema requires only a non-empty string, so `MmtReport` is used factually here.
 SOURCE = "secanod.integration.synthetic-events"
 BASE_EPOCH = 1_700_000_000.0
+CLIENT = "10.0.0.10"
+SERVER = "192.0.2.1"
+SERVER_PORT = 8080
+PROTOCOL_HIERARCHY = "99.178.354.0"
+BASELINE_OFFSETS = (2.0, 12.0, 22.0, 32.0)
+BURST_OFFSET = 42.0
+TRAILING_OFFSET = 52.0
+BASELINE_EVENTS_PER_WINDOW = 3
+BURST_EVENTS = 20
 
 
-def session_report(index: int, rng: random.Random) -> list[Any]:
+def session_report(
+    timestamp: float, index: int, packets: int, octets: int
+) -> list[Any]:
     """Return a synthetic report-id-100 array with the fields the Engine documents."""
 
-    timestamp = BASE_EPOCH + index * 2.0
-    packets = rng.randint(30, 90)
-    octets = packets * rng.randint(45, 90)
     client_port = 40_000 + index
-    server_port = 8080
+    start = timestamp - 0.5
     row: list[Any] = [
         100,
         3,
@@ -43,37 +58,35 @@ def session_report(index: int, rng: random.Random) -> list[Any]:
         timestamp,
         1,
         0,
-        "99.178.354.0",
-        "99.178.354.0",
+        PROTOCOL_HIERARCHY,
+        PROTOCOL_HIERARCHY,
         packets,
         octets,
+        packets // 2,
+        packets,
         packets // 2,
         octets // 2,
         packets - packets // 2,
         octets - octets // 2,
         0,
         0,
-        0,
-        1,
-        timestamp,
-        "198.18.0.10",
-        "192.0.2.20",
+        start,
+        CLIENT,
+        SERVER,
         "02:00:00:00:00:10",
         "02:00:00:00:00:20",
-        1,
-        server_port,
+        f"session-{index}",
+        SERVER_PORT,
         client_port,
     ]
     row.extend([0] * (41 - len(row)))
     return row
 
 
-def event_report(index: int) -> list[Any]:
+def event_report(timestamp: float) -> list[Any]:
     """Return a synthetic report-id-1000 `ip-event` array in the documented shape."""
 
-    timestamp = BASE_EPOCH + index * 2.0 + 0.5
-    entity = "198.18.0.10"
-    return [1000, 3, SOURCE, timestamp, "ip-event", entity, 0, entity, "99.178.354.0"]
+    return [1000, 3, SOURCE, timestamp, "ip-event", CLIENT, 0, CLIENT, PROTOCOL_HIERARCHY]
 
 
 def envelope(report: list[Any]) -> dict[str, Any]:
@@ -105,12 +118,46 @@ def publish(messages: list[dict[str, Any]], bootstrap: str, topic: str) -> None:
         raise RuntimeError("Kafka delivery failed: " + "; ".join(errors))
 
 
+def window_reports(
+    base: float, packets: int, octets: int, event_count: int, index: int
+) -> list[list[Any]]:
+    """One session report plus its ip-event reports inside one canonical window."""
+
+    reports = [event_report(base + 0.1 + tick * 0.1) for tick in range(event_count)]
+    reports.append(session_report(base + 0.9, index, packets, octets))
+    return reports
+
+
 def synthetic_messages() -> list[dict[str, Any]]:
-    rng = random.Random(230)
     reports: list[list[Any]] = []
-    for index in range(3):
-        reports.append(event_report(index))
-        reports.append(session_report(index, rng))
+    for index, offset in enumerate(BASELINE_OFFSETS):
+        reports.extend(
+            window_reports(
+                BASE_EPOCH + offset,
+                packets=12,
+                octets=720,
+                event_count=BASELINE_EVENTS_PER_WINDOW,
+                index=index,
+            )
+        )
+    reports.extend(
+        window_reports(
+            BASE_EPOCH + BURST_OFFSET,
+            packets=120,
+            octets=7200,
+            event_count=BURST_EVENTS,
+            index=len(BASELINE_OFFSETS),
+        )
+    )
+    reports.extend(
+        window_reports(
+            BASE_EPOCH + TRAILING_OFFSET,
+            packets=12,
+            octets=720,
+            event_count=BASELINE_EVENTS_PER_WINDOW,
+            index=len(BASELINE_OFFSETS) + 1,
+        )
+    )
     return [envelope(report) for report in reports]
 
 
