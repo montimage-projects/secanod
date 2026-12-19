@@ -54,6 +54,87 @@ def _probe_events_producer():
     return module
 
 
+def _input_report_row(message: dict) -> list[str]:
+    """Return one Engine input report as CSV fields, whether it arrived as the
+    probe's verbatim CSV string or the synthetic producer's JSON array."""
+
+    report = message["payload"]["report"]
+    if isinstance(report, str):
+        return next(csv.reader([report], strict=True))
+    return [str(field) for field in report]
+
+
+def _report_entity(row: list[str]) -> str:
+    """Return the entity the Engine attributes the report to (ingest/mmt.py)."""
+
+    if row[0] == "100":
+        return row[19]
+    # type-1000 ip-event: attributes start at index 6 in the documented order
+    # arp.ar_hln, ip.src, meta.proto_hierarchy; the Engine falls back to the
+    # trigger field at index 5 when ip.src is absent.
+    attributes: dict[str, str] = {}
+    if row[4] == "ip-event":
+        names = ("arp.ar_hln", "ip.src", "meta.proto_hierarchy")
+        attributes = {
+            name: row[6 + offset] for offset, name in enumerate(names) if len(row) > 6 + offset
+        }
+    return attributes.get("ip.src") or row[5]
+
+
+def test_engine_input_reports_share_entity_across_warmup_windows(engine_input: dict) -> None:
+    # Engine warm-up contract (secanod-llm-engine #55, detection/history.py):
+    # network evidence needs at least MIN_BASELINE_WINDOWS = 3 complete learned
+    # canonical 10-second windows per (uc, entity_ip) and signal; the burst
+    # must be a positive deviation against that baseline; and a streaming
+    # window is complete only when the event-time watermark passes its end
+    # (streaming.py), so evidence must follow the burst window. The capture
+    # fixture and the synthetic producer are built to that contract; this test
+    # asserts it from the published reports so a fixture regression fails here
+    # instead of surfacing only as a missing detection.
+    families: dict[str, dict[int, list[list[str]]]] = {"100": {}, "1000": {}}
+    session_entities: set[str] = set()
+    for message in engine_input["events"]:
+        row = _input_report_row(message)
+        report_type = row[0]
+        assert report_type in families, f"unexpected Engine input report id {report_type}"
+        entity = _report_entity(row)
+        if report_type == "100":
+            session_entities.add(entity)
+        window = int(float(row[3])) // 10
+        families[report_type].setdefault(window, []).append(row)
+    assert len(session_entities) == 1, (
+        f"the warm-up contract needs one shared session entity, got {sorted(session_entities)}"
+    )
+    # Only the shared entity's reports count toward its warm-up contract; the
+    # probe also reports the peer's packets under the peer entity.
+    shared = next(iter(session_entities))
+    windows_1000: dict[int, list[list[str]]] = {}
+    for index, rows in families["1000"].items():
+        own = [row for row in rows if _report_entity(row) == shared]
+        if own:
+            windows_1000[index] = own
+    families["1000"] = windows_1000
+    for report_type, windows in families.items():
+        volumes = {
+            index: (
+                sum(float(row[8]) + float(row[9]) for row in rows)
+                if report_type == "100"
+                else float(len(rows))
+            )
+            for index, rows in windows.items()
+        }
+        burst = max(volumes, key=lambda index: (volumes[index], index))
+        baseline_windows = [index for index in windows if index < burst]
+        assert len(baseline_windows) >= 3, (
+            f"report id {report_type}: fewer than 3 distinct canonical baseline windows "
+            f"precede the burst window ({sorted(windows)})"
+        )
+        assert any(index > burst for index in windows), (
+            f"report id {report_type}: no evidence follows burst window {burst}, so the "
+            "event-time watermark never proves that window complete"
+        )
+
+
 def test_stack_is_healthy_and_probe_publishes_stix_alerts(
     client: httpx.Client, probe_alerts: list[dict], engine_input: dict
 ) -> None:
@@ -207,6 +288,9 @@ def test_engine_consumes_events_and_publishes_detections(engine_input: dict) -> 
 
 
 def test_engine_consumes_real_probe_envelopes_and_publishes_detections(engine_input: dict) -> None:
+    # The generated capture supplies the Engine warm-up contract asserted by
+    # test_engine_input_reports_share_entity_across_warmup_windows: shared
+    # entity, >=3 baseline canonical windows, a burst and trailing evidence.
     if engine_input["mode"] != "probe-files":
         pytest.skip("real probe reports are disabled in this synthetic-input run; run `make test-probe-events`")
     manifest = engine_input["manifest"]
