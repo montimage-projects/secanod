@@ -47,10 +47,10 @@ services:
     command:
       - /bin/sh
       - -c
-      - "python /opt/component/generate_ocpp_heartbeat_pcap.py /work/input/ocpp-heartbeat.pcap --count 12 && chmod 777 /work"
+      - "python /opt/component/generate_pcap.py /work/input/ocpp-heartbeat.pcap && chmod 777 /work"
     volumes:
       - replay-data:/work
-      - ${SECANOD_SRC:-../../int-src}/secanod-llm-engine/scripts/generate_ocpp_heartbeat_pcap.py:/opt/component/generate_ocpp_heartbeat_pcap.py:ro
+      - ./capture-generator/generate_pcap.py:/opt/component/generate_pcap.py:ro
     networks: [secanod-int]
 
   mmt-stock:
@@ -266,6 +266,15 @@ services:
       SECANOD_EVENTS_TOPIC: secanod.int.events
       SECANOD_DETECTIONS_TOPIC: secanod.int.detections
       SECANOD_GROUP_ID: secanod-llm-engine
+      # The mock T2 client labels only ocpp16 flow features, which MMT reports
+      # do not carry, so correlated MMT evidence classifies as the canonical
+      # `unknown` verdict; the Engine's documented opt-in publishes it (engine
+      # README, detection.publish_unknown / SECANOD_PUBLISH_UNKNOWN).
+      SECANOD_PUBLISH_UNKNOWN: "true"
+      # The engine's STIX dual-publish lane would otherwise share the
+      # Gateway's outbound `<UC>.SECANOD.alerts` topic, mixing unrelayed
+      # engine bundles into the exact relay/store counts the suite asserts.
+      SECANOD_STIX_ALERTS_TOPIC: UC5.SECANOD.engine-alerts
     depends_on:
       broker:
         condition: service_healthy

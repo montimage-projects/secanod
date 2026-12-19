@@ -4,7 +4,7 @@ ifeq ($(PROBE_EVENTS),1)
 COMPOSE_FILES = -f compose.yaml -f compose.probe-events.yaml
 COMPOSE_PROFILES = --profile probe-events
 else ifeq ($(PROBE_EVENTS),0)
-COMPOSE_FILES = -f compose.yaml
+COMPOSE_FILES = -f compose.yaml -f compose.synthetic-events.yaml
 COMPOSE_PROFILES =
 else
 $(error PROBE_EVENTS must be 0 or 1)
@@ -34,4 +34,4 @@ test-probe-events:
 	$(MAKE) test PROBE_EVENTS=1
 
 down:
-	$(COMPOSE) --profile probe-events --profile synthetic-events -f compose.yaml -f compose.probe-events.yaml down -v --remove-orphans
+	$(COMPOSE) --profile probe-events --profile synthetic-events -f compose.yaml -f compose.probe-events.yaml -f compose.synthetic-events.yaml down -v --remove-orphans

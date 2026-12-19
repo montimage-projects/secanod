@@ -1,0 +1,20 @@
+services:
+  synthetic-events:
+    # The manifest is written only after every report is delivered, so a
+    # healthy producer implies its topic exists (topics auto-create on first
+    # publish in this deployment) and llm-engine can subscribe to it.
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /work/synthetic-events-manifest.json"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+      start_period: 2s
+
+  llm-engine:
+    depends_on:
+      broker:
+        condition: service_healthy
+      synthetic-events:
+        condition: service_healthy
+      mmt-stix:
+        condition: service_completed_successfully
