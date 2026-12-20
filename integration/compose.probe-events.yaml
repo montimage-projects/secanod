@@ -31,6 +31,15 @@ services:
       context: ./probe-events
     container_name: secanod-int-probe-events
     command: ["python", "produce.py", "--bootstrap", "broker:9092", "--topic", "secanod.int.events", "--hold"]
+    # The manifest is written only after every report is delivered, so a
+    # healthy producer implies its topic exists (topics auto-create on first
+    # publish in this deployment) and llm-engine can subscribe to it.
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /work/probe-events-manifest.json"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+      start_period: 2s
     volumes:
       - replay-data:/work
     depends_on:
@@ -41,3 +50,10 @@ services:
       mmt-stix:
         condition: service_completed_successfully
     networks: [secanod-int]
+
+  llm-engine:
+    depends_on:
+      broker:
+        condition: service_healthy
+      probe-events:
+        condition: service_healthy
