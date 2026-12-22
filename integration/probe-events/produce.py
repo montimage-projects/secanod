@@ -93,7 +93,7 @@ class StreamingManifestWriter:
         self._first_event = False
         self.event_count += 1
 
-    def finish(self, final_fields: dict[str, Any]) -> None:
+    def finish(self, final_fields: dict[str, Any], destination: Path | None = None) -> None:
         if self._finished:
             return
         assert self._file is not None
@@ -103,7 +103,7 @@ class StreamingManifestWriter:
             self._write_field(key, value, comma=index < len(items) - 1)
         self._file.write("}\n")
         self._file.close()
-        os.replace(self.temporary_path, self.path)
+        os.replace(self.temporary_path, destination or self.path)
         self._finished = True
 
 
@@ -314,6 +314,13 @@ def main() -> int:
     parser.add_argument("--hold", action="store_true", help="keep the container alive after publishing")
     args = parser.parse_args()
 
+    # The health gate only checks that the manifest exists, and the volume
+    # outlives the container: drop an earlier run's manifest before anything else.
+    # A failed run leaves its diagnostics beside that path, never on it.
+    failed_manifest = Path(f"{args.manifest}.failed")
+    Path(args.manifest).unlink(missing_ok=True)
+    failed_manifest.unlink(missing_ok=True)
+
     try:
         replay_id = Path(args.replay_id_file).read_text(encoding="utf-8").strip()
     except OSError as exc:
@@ -325,6 +332,7 @@ def main() -> int:
     stats = PublishStats()
     delivery_errors: list[str] = []
     failure: Exception | None = None
+    succeeded = False
     initial_fields = {
         "inputMode": "probe-files",
         "replayId": replay_id,
@@ -348,6 +356,7 @@ def main() -> int:
                 raise RuntimeError(
                     f"no native mmt-probe session/event reports found in {report_directory}"
                 )
+            succeeded = True
         except Exception as exc:
             failure = exc
             raise
@@ -381,7 +390,7 @@ def main() -> int:
             }
             if failure is not None:
                 final_fields["error"] = str(failure)
-            manifest_writer.finish(final_fields)
+            manifest_writer.finish(final_fields, None if succeeded else failed_manifest)
 
     print(
         json.dumps(
