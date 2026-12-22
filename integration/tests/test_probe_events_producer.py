@@ -51,6 +51,13 @@ def _run_main(producer_module, monkeypatch, work: Path) -> int:
     return producer_module.main()
 
 
+def _write_replay(work: Path) -> None:
+    (work / "replay-id").write_text("current-run\n", encoding="utf-8")
+    reports = work / "probe" / "current-run"
+    reports.mkdir(parents=True)
+    (reports / "unit_0_data.csv").write_text("\n".join(REPORTS) + "\n", encoding="utf-8")
+
+
 @pytest.mark.parametrize(
     ("replay_id_content", "error"),
     [(None, "probe replay id file is missing"), ("\n", "probe replay id file is empty")],
@@ -72,12 +79,11 @@ def test_stale_manifest_is_removed_before_input_is_read(
 @pytest.mark.parametrize("stale", [True, False])
 def test_manifest_is_absent_until_delivery_ends(producer_module, monkeypatch, tmp_path, stale):
     manifest = tmp_path / "manifest.json"
+    failed_manifest = tmp_path / "manifest.json.failed"
     if stale:
         manifest.write_text(STALE_MANIFEST, encoding="utf-8")
-    (tmp_path / "replay-id").write_text("current-run\n", encoding="utf-8")
-    reports = tmp_path / "probe" / "current-run"
-    reports.mkdir(parents=True)
-    (reports / "unit_0_data.csv").write_text("\n".join(REPORTS) + "\n", encoding="utf-8")
+        failed_manifest.write_text(STALE_MANIFEST, encoding="utf-8")
+    _write_replay(tmp_path)
     manifest_seen: list[bool] = []
 
     class _FakeProducer:
@@ -104,6 +110,61 @@ def test_manifest_is_absent_until_delivery_ends(producer_module, monkeypatch, tm
     assert written["replayId"] == "current-run"
     assert written["delivered"] == 2
     assert written["failed"] == 0
+    assert not failed_manifest.exists()
+
+
+@pytest.mark.parametrize(
+    ("delivery_error", "queued", "raised", "message"),
+    [
+        ("broker transport failure", 0, RuntimeError, "2 Kafka deliveries failed"),
+        (None, 2, RuntimeError, "2 Kafka messages were not delivered"),
+        (None, KeyboardInterrupt(), KeyboardInterrupt, None),
+    ],
+    ids=["delivery-error", "flush-timeout", "interrupted"],
+)
+def test_failed_delivery_never_writes_the_gate_path(
+    producer_module, monkeypatch, tmp_path, delivery_error, queued, raised, message
+):
+    manifest = tmp_path / "manifest.json"
+    _write_replay(tmp_path)
+
+    class _FailingProducer:
+        def __init__(self, _config):
+            pass
+
+        def produce(self, _topic, key=None, value=None, on_delivery=None):
+            if not isinstance(queued, BaseException) and not queued:
+                on_delivery(delivery_error, None)
+
+        def poll(self, _timeout):
+            return 0
+
+        def flush(self, _timeout):
+            if isinstance(queued, BaseException):
+                raise queued
+            return queued
+
+    monkeypatch.setattr(producer_module, "Producer", _FailingProducer)
+    replaced_onto: list[Path] = []
+    replace = producer_module.os.replace
+
+    def _record_replace(source, destination):
+        replaced_onto.append(Path(destination))
+        replace(source, destination)
+
+    monkeypatch.setattr(producer_module.os, "replace", _record_replace)
+
+    with pytest.raises(raised, match=message):
+        _run_main(producer_module, monkeypatch, tmp_path)
+
+    assert replaced_onto == [tmp_path / "manifest.json.failed"]
+    assert not manifest.exists()
+    diagnostics = json.loads(replaced_onto[0].read_text(encoding="utf-8"))
+    assert diagnostics["replayId"] == "current-run"
+    assert diagnostics["published"] == 2
+    assert diagnostics["delivered"] == 0
+    if message is not None:
+        assert re.search(message, diagnostics["error"])
 
 
 def test_gate_window_default_matches_readme():
