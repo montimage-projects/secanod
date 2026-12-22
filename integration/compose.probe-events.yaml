@@ -38,7 +38,9 @@ services:
       test: ["CMD-SHELL", "test -f /work/probe-events-manifest.json"]
       interval: 2s
       timeout: 5s
-      retries: 60
+      # Window = retries x 2s and must cover the whole delivery:
+      # retries >= ceil(reports / rate x margin / 2). See README.md.
+      retries: ${PROBE_EVENTS_GATE_RETRIES:-60}
       start_period: 2s
     volumes:
       - replay-data:/work
