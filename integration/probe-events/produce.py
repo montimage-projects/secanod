@@ -314,6 +314,10 @@ def main() -> int:
     parser.add_argument("--hold", action="store_true", help="keep the container alive after publishing")
     args = parser.parse_args()
 
+    # The health gate only checks that the manifest exists, and the volume
+    # outlives the container: drop an earlier run's manifest before anything else.
+    Path(args.manifest).unlink(missing_ok=True)
+
     try:
         replay_id = Path(args.replay_id_file).read_text(encoding="utf-8").strip()
     except OSError as exc:
