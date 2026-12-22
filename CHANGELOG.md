@@ -68,7 +68,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   completion manifests with per-report-type delivery counts.
 - Large replays no longer have to fit a fixed 120 s delivery gate before the
   Engine can start, and a manifest left by an earlier `probe-events` run no
-  longer passes the gate early.
+  longer passes the gate early. A failed delivery writes its manifest to
+  `probe-events-manifest.json.failed` and never passes the gate.
 - Integration artifact population no longer truncates probe-mapped plugins or
   rules when Compose re-runs the one-shot copier: identical files are skipped
   and changed files are installed by same-volume rename.
